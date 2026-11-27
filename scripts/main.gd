@@ -256,6 +256,7 @@ func _enter_mp_world() -> void:
 	world.rumblers.clear()
 	world.shots.clear()
 	world.driving = false
+	Lake.boating = false
 	if Net.is_new_player():
 		G.mode = "intro"
 		world.busy = true
@@ -276,6 +277,7 @@ func back_to_title() -> void:
 
 func new_game() -> void:
 	G.reset()
+	Lake.boating = false
 	world.rumblers.clear()
 	world.shots.clear()
 	world.driving = false
@@ -291,6 +293,7 @@ func new_game() -> void:
 func continue_game() -> void:
 	await ui.fade_to(1.0, 0.3)
 	world.driving = false
+	Lake.boating = false
 	world.rumblers.clear()
 	world.set_area(G.area, Vector2i(int(G.px / 16), int(G.py / 16)), "down")
 	world.pos = Vector2(G.px, G.py)

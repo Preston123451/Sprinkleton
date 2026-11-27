@@ -78,7 +78,7 @@ func item_at(home: String, tp: Vector2i) -> String:
 
 
 func coziness(home: String) -> int:
-	return placed_in(home).size() if home != "" else 0
+	return (placed_in(home).size() + 2 * pets_in(home).size()) if home != "" else 0
 
 
 func total_placed() -> int:
@@ -311,6 +311,8 @@ func _pick_tile(mode: String, item: String) -> Vector2i:
 
 func _process(delta: float) -> void:
 	t += delta
+	if G.world != null and G.mode == "world":
+		_update_pets(delta)
 	if not cursor_on or G.world == null:
 		return
 	var w = G.world
@@ -430,3 +432,198 @@ func morning_bonus() -> String:
 	var j := mini(10, 1 + int(cz / 2))
 	G.add_jolly(j)
 	return "Your cozy home (Cozy %d) puts you in a great mood! (+%d Jolly)" % [cz, j]
+
+
+# ================================================================== house pets (they stay home)
+const PETS := {
+	"hamster": {"name": "Hamster", "price": 120, "tex": "pet_hamster", "speed": 26.0, "desc": "Tiny, round and always snacking."},
+	"bunny": {"name": "Bunny", "price": 200, "tex": "pet_bunny", "speed": 34.0, "desc": "Hops around and wiggles its nose."},
+	"kitten": {"name": "Kitten", "price": 250, "tex": "kitten", "speed": 30.0, "desc": "Purrs SO loud when you pet it."},
+	"puppy": {"name": "Puppy", "price": 350, "tex": "pet_puppy", "speed": 40.0, "desc": "Zooms around the house. Very good boy."},
+	"turtle": {"name": "Turtle", "price": 400, "tex": "pet_turtle", "speed": 8.0, "desc": "Slow and wise. Lives a looong time."},
+	"parrot": {"name": "Parrot", "price": 600, "tex": "pet_parrot", "speed": 48.0, "fly": true, "desc": "Flies around and repeats what you say!"},
+	"dragon": {"name": "Gummy Dragon", "price": 20000, "tex": "pet_dragon", "speed": 32.0, "fly": true, "desc": "A real baby dragon made of gummy! Breathes sprinkles."},
+}
+const PET_ORDER := ["hamster", "bunny", "kitten", "puppy", "turtle", "parrot", "dragon"]
+const MAX_PETS_PER_HOME := 5
+
+var pet_ents: Array = []
+var _pets_area := ""
+
+
+func house_pets() -> Array:
+	return G.xget("house_pets", [])
+
+
+func pets_in(home: String) -> Array:
+	var out := []
+	for p in house_pets():
+		if str(p.get("home", "")) == home:
+			out.append(p)
+	return out
+
+
+func t_pam() -> void:
+	var look := "pam"
+	if not G.flag("pam_met"):
+		G.set_flag("pam_met")
+		await say("Pet Shop Pam", "Welcome to the PET PALACE! Our pets are homebodies: they live in YOUR house and wait for you to come home. Aww.", look)
+	while true:
+		var opts := []
+		var right := []
+		var descs := []
+		for k in PET_ORDER:
+			opts.append(PETS[k]["name"])
+			right.append("©%s" % G.fmt(G.price(int(PETS[k]["price"]))))
+			descs.append(PETS[k]["desc"])
+		opts.append_array(["My pets", "Leave"])
+		right.append_array(["%d" % house_pets().size(), ""])
+		descs.append_array(["See all your pets and where they live.", ""])
+		var i = await G.ui.menu("PET PALACE   (you have ©%s)" % G.fmt(G.coins), opts, right, descs)
+		if i < 0 or i == PET_ORDER.size() + 1:
+			break
+		if i == PET_ORDER.size():
+			if house_pets().is_empty():
+				await say("Pet Shop Pam", "You don't have any pets yet! Every home needs one. Or five.", look)
+			else:
+				var lines := []
+				for p in house_pets():
+					lines.append("%s the %s (%s)" % [p["name"], PETS[p["kind"]]["name"], L.HOMES.get(p["home"], {}).get("name", p["home"])])
+				await narrate("YOUR PETS: " + ", ".join(PackedStringArray(lines)))
+			continue
+		var kind: String = PET_ORDER[i]
+		var homes := []
+		for h in L.HOME_ORDER:
+			if L.owns(h):
+				homes.append(h)
+		if homes.is_empty():
+			await say("Pet Shop Pam", "Oh! You need a home first. Pets live in your house. Doughnut Homes sells lovely ones!", look)
+			continue
+		var cost := G.price(int(PETS[kind]["price"]))
+		if G.coins < cost:
+			await say("Pet Shop Pam", "The %s is %s coins, sweetie. Come back soon!" % [PETS[kind]["name"], G.fmt(cost)], look)
+			continue
+		var hn := []
+		for h in homes:
+			hn.append("%s (%d pets)" % [L.HOMES[h]["name"], pets_in(h).size()])
+		var hi = await G.ui.menu("Which home will your %s live in?" % PETS[kind]["name"], hn)
+		if hi < 0:
+			continue
+		var home: String = homes[hi]
+		if pets_in(home).size() >= MAX_PETS_PER_HOME:
+			await say("Pet Shop Pam", "That home already has %d pets! It's a zoo in there. Pick another home." % MAX_PETS_PER_HOME, look)
+			continue
+		var nm: String = await G.ui.enter_name("Name your %s!" % PETS[kind]["name"])
+		G.coins -= cost
+		var list := house_pets()
+		list.append({"kind": kind, "name": nm, "home": home})
+		G.xset("house_pets", list)
+		_pets_area = ""
+		Sfx.play("friend")
+		await say("Pet Shop Pam", "%s the %s is on the way to your %s! Go say hi!" % [nm, PETS[kind]["name"], L.HOMES[home]["name"]], look)
+		X.check_stickers()
+	await say("Pet Shop Pam", "Bye bye! Give your pets a cuddle from me!", look)
+
+
+func _spawn_pets() -> void:
+	pet_ents.clear()
+	_pets_area = G.area
+	if not L.is_home(G.area) or G.world == null or G.world.interior.is_empty():
+		return
+	var w = G.world
+	var spots := []
+	for y in range(2, int(w.interior["h"]) - 1):
+		for x in range(1, int(w.interior["w"]) - 1):
+			if not w.is_solid(x, y):
+				spots.append(Vector2(x * 16 + 8, y * 16 + 10))
+	if spots.is_empty():
+		return
+	for p in pets_in(G.area):
+		var sp: Vector2 = spots.pick_random()
+		pet_ents.append({"pet": p, "pos": sp, "target": sp, "wait": randf_range(0.5, 2.5), "flip": false, "hop": 0.0})
+
+
+func _update_pets(delta: float) -> void:
+	if G.area != _pets_area:
+		_spawn_pets()
+	if pet_ents.is_empty():
+		return
+	var w = G.world
+	for e in pet_ents:
+		var spd := float(PETS[e["pet"]["kind"]]["speed"])
+		var p: Vector2 = e["pos"]
+		var tgt: Vector2 = e["target"]
+		if p.distance_to(tgt) < 2.0:
+			e["wait"] = float(e["wait"]) - delta
+			if float(e["wait"]) <= 0.0:
+				e["wait"] = randf_range(1.0, 4.0)
+				var nt := p + Vector2(randf_range(-48, 48), randf_range(-32, 32))
+				if not w.is_solid(int(nt.x / 16), int(nt.y / 16)) or PETS[e["pet"]["kind"]].get("fly", false):
+					nt.x = clampf(nt.x, 20, (int(w.interior["w"]) - 1) * 16 - 4)
+					nt.y = clampf(nt.y, 36, (int(w.interior["h"]) - 1) * 16 - 4)
+					if not w.is_solid(int(nt.x / 16), int(nt.y / 16)) or PETS[e["pet"]["kind"]].get("fly", false):
+						e["target"] = nt
+		else:
+			var step := (tgt - p).normalized() * spd * delta
+			e["pos"] = p + step
+			e["flip"] = step.x < 0
+			e["hop"] = float(e["hop"]) + delta
+
+
+func world_pet_ents() -> Array:
+	var out := []
+	if not L.is_home(G.area):
+		return out
+	for e in pet_ents:
+		out.append(["hpet", (e["pos"] as Vector2).y, e])
+	return out
+
+
+func draw_pet(w: Node2D, e: Dictionary, c: Vector2) -> void:
+	var kind: String = e["pet"]["kind"]
+	var pd: Dictionary = PETS[kind]
+	var lift := 0.0
+	if pd.get("fly", false):
+		lift = 6.0 + sin(t * 4.0 + float(e["pos"].x)) * 2.0
+	elif (e["pos"] as Vector2).distance_to(e["target"]) > 2.0:
+		lift = absf(sin(float(e["hop"]) * 10.0)) * 1.5
+	var mod := Color.WHITE
+	w._draw_sprite(str(pd["tex"]), bool(e["flip"]), e["pos"], c, 1.0 if kind != "dragon" else 1.3, mod, lift)
+	var sp: Vector2 = w.to_screen(e["pos"], c)
+	var nm := str(e["pet"]["name"])
+	if (G.world.pos as Vector2).distance_to(e["pos"]) < 40.0:
+		Art.draw_text(w, sp + Vector2(-Art.text_width(nm, 1) / 2.0, -38 - lift * 2), nm, Color("ffe066"), 1, true)
+
+
+func pet_at(p: Vector2) -> Dictionary:
+	for e in pet_ents:
+		if (e["pos"] as Vector2).distance_to(p) < 16.0:
+			return e
+	return {}
+
+
+func pet_house_pet(e: Dictionary) -> void:
+	var p: Dictionary = e["pet"]
+	var kind: String = p["kind"]
+	var key := "petted_%s_%s" % [p["home"], p["name"]]
+	var used: Dictionary = G.xdict("furni_used")
+	Sfx.play("friend")
+	var lines := {
+		"hamster": "%s stuffs a whole gumdrop into its cheeks and squeaks happily.",
+		"bunny": "%s wiggles its nose and flops over for belly rubs.",
+		"kitten": "%s purrs like a tiny motorboat. PRRRRRR.",
+		"puppy": "%s jumps up and licks your face! Good boy! Best boy!",
+		"turtle": "%s slowly... slowly... blinks at you. That means 'I love you' in turtle.",
+		"parrot": "%s squawks: '%s! %s! PRETTY BIRD! WANT A CRACKER!'",
+		"dragon": "%s sneezes a tiny cloud of rainbow sprinkles and snuggles up to you.",
+	}
+	var txt: String = lines[kind]
+	if kind == "parrot":
+		txt = txt % [p["name"], G.player_name.to_upper(), G.player_name.to_upper()]
+	else:
+		txt = txt % p["name"]
+	if int(used.get(key, -1)) != G.day:
+		used[key] = G.day
+		G.add_jolly(1)
+		txt += " (+1 Jolly)"
+	await narrate(txt)

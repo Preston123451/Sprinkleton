@@ -9,14 +9,14 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Windows:** download `Sprinkleton-v0.8.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v0.9.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v0.8.0-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v0.9.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -102,6 +102,24 @@ Speedway racers.
 | Use item | Z |
 | Sugar Boost | X |
 
+## v0.9: Lake Lollipop, boats, house pets & going home
+- **Lake Lollipop**, a huge new lake south of Bubblegum Bay (take any bay road south), with islands,
+  fishing docks and 4 new lake fish (catch the legendary **Golden Lollipop Carp**!).
+- **The Marina:** Captain Coral sells **6 boats** (Rowboat, Canoe, Speedboat, Party Pontoon, Cotton Candy
+  Yacht and a Gummy Submarine that finds rare fish). Face the lake from any shore or dock and press Z to set
+  sail. **Every boat has a bed** (sleep + save on the water) and a **fish cooler** (sell your catch anywhere).
+- **Fisherman job that never closes:** bring Old Man Pike 3+ fish any time, day or night, for better-than-
+  market pay and promotions. Fishmonger Flo buys fish too.
+- **Lake Houseboat:** a home that floats on the lake, with a bed and its own fish cooler. Buy it at
+  Doughnut Homes.
+- **House pets** at the Pet Palace: hamster, bunny, kitten, puppy, turtle, parrot and a Gummy Dragon. They
+  live in the home you choose (they don't follow you), wander around, and love being petted. Pets make
+  homes cozier.
+- **Going home:** once you're a millionaire, the Hometown Express at the bus stop takes you back to your
+  family (Mom, Dad and your little sib!). The bus brings you back to Sprinkleton any time.
+- The city is roomier (buildings moved apart) and **every door has a path** to the road.
+- 4 new stickers.
+
 ## v0.8: Decorate your home
 - **Interior Iris** at Doughnut Homes sells 20 pieces of furniture and decorations: plants, rugs, sofas,
   bookshelves, a study desk, TVs, fridges, an arcade cabinet, an aquarium, a soda fountain, a mini kitchen,
@@ -155,7 +173,7 @@ Speedway racers.
 ## Developer notes
 - All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
 - The logo and app icon are generated too: `python3 tools/make_logo.py` (needs Pillow) rewrites `logo.png` and `icon.png`.
-- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--savecompat`;
+- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--lake`, `--savecompat`;
   multiplayer: run `-- --autotest --mp-host --mp-port=24611` and `-- --autotest --mp-join=127.0.0.1 --mp-port=24611` together;
   `--gpsim` prints a Grand Prix balance sweep).
   Tests use their own TEST_ONLY save file and never touch the real save.

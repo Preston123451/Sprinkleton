@@ -451,14 +451,14 @@ func clear_toasts() -> void:
 # ================================================================== MAPS
 const MAP_LABELS := ["bank", "rumble_museum", "history", "art", "speedway", "hall", "library", "boutique", "police", "bar", "inn", "realtor", "snack", "garage", "arcade",
 	"mansion", "cottage", "diner", "plant", "school", "post", "factory", "taxi", "grill", "shop", "bungalow",
-	"townhouse", "loft", "castle", "ranger", "clinic", "news"]
+	"townhouse", "loft", "castle", "ranger", "clinic", "news", "petshop", "marina", "houseboat"]
 const SHORT := {"hall": "Hall", "library": "Books", "boutique": "Weapons", "police": "Police",
 	"bar": "Fizzy Pop", "inn": "Inn", "realtor": "Homes", "snack": "Snacks", "garage": "Garage", "arcade": "Arcade",
 	"mansion": "Mansion", "cottage": "Cottage", "diner": "Diner", "plant": "Peppermint Plant", "school": "School",
 	"post": "Post", "factory": "Factory", "taxi": "Taxi", "grill": "Grill", "shop": "Shop", "bungalow": "Bungalow",
 	"townhouse": "Townhs", "loft": "Loft", "castle": "Castle", "bank": "Bank", "rumble_museum": "Rumble Museum",
 	"history": "History Museum", "art": "Art Museum", "speedway": "Speedway",
-	"ranger": "Gumdrop Woods", "clinic": "Dentist", "news": "Newspaper"}
+	"ranger": "Gumdrop Woods", "clinic": "Dentist", "news": "Newspaper", "petshop": "Pets", "marina": "Marina", "houseboat": "Houseboat"}
 
 
 func _draw_minimap() -> void:

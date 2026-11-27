@@ -31,6 +31,11 @@ const FISH := [
 	{"name": "Rock Candy Crab", "pay": 60, "weight": 6, "window": 0.6},
 	{"name": "Golden Gummy Shark", "pay": 150, "weight": 3, "window": 0.5},
 	{"name": "Peppermint Whale", "pay": 400, "weight": 1, "window": 0.42},
+	# lake-only fish (v0.9)
+	{"name": "Gumdrop Trout", "pay": 22, "weight": 0, "window": 0.85},
+	{"name": "Caramel Catfish", "pay": 40, "weight": 0, "window": 0.75},
+	{"name": "Toffee Pike", "pay": 70, "weight": 0, "window": 0.62},
+	{"name": "Golden Lollipop Carp", "pay": 300, "weight": 0, "window": 0.45},
 ]
 
 const STICKERS := [
@@ -66,6 +71,10 @@ const STICKERS := [
 	["podium", "Podium Finish", "Win a Grand Prix trophy."],
 	["gp_champ", "Grand Champion", "Win GOLD in all three Grand Prix cups."],
 	["car_collector", "Car Collector", "Own 4 different cars."],
+	["sailor", "Sailor", "Buy your first boat."],
+	["lake_legend", "Lake Legend", "Catch the Golden Lollipop Carp!"],
+	["pet_lover", "Pet Lover", "Adopt 3 house pets."],
+	["homecoming", "Homecoming", "Ride the bus back to your hometown."],
 	["decorator", "Interior Decorator", "Place 10 pieces of furniture in your homes."],
 	["dream_home", "Dream Home", "Make one home Cozy 20."],
 	["saucer", "Out of This World", "Own the Sugar Saucer."],
@@ -145,6 +154,10 @@ func sticker_done(id: String) -> bool:
 		"parade": return G.flag("parade_with_gus")
 		"helpful": return G.xint("requests_done") >= 5
 		"rookie": return G.xint("gp_cups") >= 1
+		"sailor": return Lake.boats_owned().size() >= 1
+		"lake_legend": return G.xdict("fish_caught").has("11")
+		"pet_lover": return D.house_pets().size() >= 3
+		"homecoming": return G.flag("went_home")
 		"decorator": return D.total_placed() >= 10
 		"dream_home":
 			for hid in G.xdict("decor"):
@@ -218,6 +231,11 @@ func talk(id: String) -> bool:
 		"banker": await E.t_banker()
 		"broker": await E.t_broker()
 		"bookie": await E.t_bookie()
+		"coral": await Lake.t_coral()
+		"flo": await Lake.t_flo()
+		"pike": await Lake.t_pike()
+		"pam": await D.t_pam()
+		"mom", "dad", "sib": await Lake.t_family(id)
 		"iris": await D.t_iris()
 		"marshal": await G.main.kart.t_marshal()
 		"mona": await t_mona()
@@ -237,6 +255,12 @@ func npc_has_news(id: String) -> bool:
 			return not G.flag("gp_met")
 		"iris":
 			return not G.flag("iris_met")
+		"coral":
+			return not G.flag("coral_met")
+		"pike":
+			return not G.flag("pike_met")
+		"pam":
+			return not G.flag("pam_met")
 		"clerk":
 			return int(G.xget("request_claimed", -1)) != G.day
 		"dig":
@@ -555,14 +579,18 @@ func try_fish() -> bool:
 	if got < 0:
 		await narrate("It got away! The fish laughs at you from under the water. Rude.")
 		return true
+	await record_catch(got)
+	return true
+
+
+func record_catch(got: int) -> void:
 	var f: Dictionary = FISH[got]
 	G.bump("fish")
 	G.add_item("fish_%d" % got)
 	var caught: Dictionary = G.xdict("fish_caught")
 	caught[str(got)] = int(caught.get(str(got), 0)) + 1
-	Sfx.play("level" if got >= 6 else "coin")
-	await narrate("You caught a %s! (Worth %d coins. Sell it to Finn or Captain Salt.)" % [f["name"], f["pay"]])
-	return true
+	Sfx.play("level" if int(f["pay"]) >= 60 else "coin")
+	await narrate("You caught a %s! (Worth %d coins. Sell it at the Marina, a fish cooler, Finn or Captain Salt.)" % [f["name"], f["pay"]])
 
 
 func sell_fish(who: String, look: String) -> void:

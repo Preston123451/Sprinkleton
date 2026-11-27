@@ -14,10 +14,12 @@ const HOMES := {
 		"desc": "A fancy mansion across the river. While you live here, your kart is repaired and refueled every morning."},
 	"loft": {"name": "Licorice Loft", "price": 1800, "rent": 80, "spot": Vector2i(3, 4), "tier": 5,
 		"desc": "A cool loft with its own arcade machine. Rents for 80 coins a day."},
+	"houseboat": {"name": "Lake Houseboat", "price": 2600, "rent": 110, "spot": Vector2i(4, 4), "tier": 5,
+		"desc": "A cozy home floating on Lake Lollipop! Comes with a fish cooler so you can sell your catch at home."},
 	"castle": {"name": "Cotton Candy Castle", "price": 4000, "rent": 180, "spot": Vector2i(4, 5), "tier": 6,
 		"desc": "THE dream home. A whole castle! Kart care every morning, and it rents for 180 a day if you ever move out."},
 }
-const HOME_ORDER := ["cottage", "bungalow", "townhouse", "mansion", "loft", "castle"]
+const HOME_ORDER := ["cottage", "bungalow", "townhouse", "mansion", "loft", "houseboat", "castle"]
 const SHOP_COST := [0, 1500, 800, 1600, 3000]
 const SHOP_INCOME := [0, 60, 110, 180, 280]
 const SPRINKLE_SPOTS := [Vector2i(18, 14), Vector2i(30, 76), Vector2i(57, 82)]

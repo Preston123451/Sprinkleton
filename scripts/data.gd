@@ -56,6 +56,10 @@ const ITEMS := {
 	"fish_5": {"name": "Rock Candy Crab", "kind": "fish", "price": 60, "desc": "A fish! Sell it to Finn or Captain Salt for 60 coins."},
 	"fish_6": {"name": "Golden Gummy Shark", "kind": "fish", "price": 150, "desc": "A fish! Sell it to Finn or Captain Salt for 150 coins."},
 	"fish_7": {"name": "Peppermint Whale", "kind": "fish", "price": 400, "desc": "A fish! Sell it to Finn or Captain Salt for 400 coins."},
+	"fish_8": {"name": "Gumdrop Trout", "kind": "fish", "price": 22, "desc": "A lake fish! Worth 22 coins."},
+	"fish_9": {"name": "Caramel Catfish", "kind": "fish", "price": 40, "desc": "A lake fish! Worth 40 coins."},
+	"fish_10": {"name": "Toffee Pike", "kind": "fish", "price": 70, "desc": "A big lake fish! Worth 70 coins."},
+	"fish_11": {"name": "Golden Lollipop Carp", "kind": "fish", "price": 300, "desc": "THE legendary lake fish! Worth 300 coins."},
 	"wallet": {"name": "Fancy Wallet", "kind": "key", "price": 0, "desc": "A wallet with initials 'T.T.' It's stuffed with coins."},
 }
 

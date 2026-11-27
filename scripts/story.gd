@@ -960,7 +960,7 @@ func at_gate() -> void:
 func interact_tile(key: String, tp: Vector2i) -> void:
 	if await D.home_interact(key, tp):
 		return
-	var home: bool = L.is_home(G.area)
+	var home: bool = L.is_home(G.area) or G.area == "hometown"
 	match key:
 		"pump":
 			await pump()
@@ -993,7 +993,9 @@ func interact_tile(key: String, tp: Vector2i) -> void:
 		"candy_shelf":
 			await narrate("Rows and rows of candy. Ask at the counter to buy stuff.")
 		"bus_sign":
-			await narrate("BUS STOP. Next bus: ???  (The schedule just says 'eventually'.)")
+			await Lake.bus_stop()
+		"cooler":
+			await X.sell_fish("Fish Cooler", "")
 		"bench":
 			await narrate("You sit on the bench for a second. Nice. Okay, back to it.")
 		"sign":
@@ -1013,6 +1015,12 @@ func interact_tile(key: String, tp: Vector2i) -> void:
 			else:
 				await narrate("Just a bush. Rustle rustle.")
 		"water":
+			if Lake.in_lake_region(tp):
+				if await Lake.try_launch(tp):
+					return
+				if G.has_item("rod"):
+					await Lake.fish_lake()
+					return
 			if not await X.try_fish():
 				await narrate("The water smells like lemonade. Probably don't drink it. (With a fishing rod you could fish here!)")
 		"painting", "pedestal", "plaque", "case", "aquarium":
@@ -1022,6 +1030,9 @@ func interact_tile(key: String, tp: Vector2i) -> void:
 		"bell":
 			await L.bell()
 		"board":
+			if G.area == "hometown":
+				await Lake.t_family("album")
+				return
 			if G.area == "hall":
 				await J.job_board()
 				return
@@ -1332,6 +1343,9 @@ func online_info() -> void:
 func save_now() -> void:
 	G.px = W().pos.x
 	G.py = W().pos.y
+	if Lake.boating:   # never save the player standing in the lake
+		G.px = Lake.land_pos.x
+		G.py = Lake.land_pos.y
 	if W().driving:
 		G.car["x"] = W().pos.x
 		G.car["y"] = W().pos.y

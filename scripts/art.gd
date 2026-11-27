@@ -313,6 +313,186 @@ const CAR_SAUCER := [
 	"................",
 ]
 
+const BOAT_ROWBOAT := [
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"kk......................kk",
+	"kgkkkkkkkkkkkkkkkkkkkkkkgk",
+	"kgggGgggggGgggggGgggggGggk",
+	".kgggggggggggggggggggggk..",
+	"..kkkkkkkkkkkkkkkkkkkkk...",
+]
+
+const BOAT_CANOE := [
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"k........................k",
+	"kgkkkkkkkkkkkkkkkkkkkkkkgk",
+	".kggggGGGGGGGGGGGGGGggggk.",
+	"..kkkkkkkkkkkkkkkkkkkkkk..",
+]
+
+const BOAT_SPEEDBOAT := [
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"............ccc...........",
+	"...........cccck..........",
+	"kkkkkkkkkkkkkkkkkkkkkkk...",
+	"kwwwwwwwwwwwwwwwwwwwwwkk..",
+	"kggggggggggggggggggggggkk.",
+	".kGGGGGGGGGGGGGGGGGGGGGk..",
+	"..kkkkkkkkkkkkkkkkkkkkk...",
+]
+
+const BOAT_PONTOON := [
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........................",
+	"..k.....k.....k.....k.....",
+	"..kkkkkkkkkkkkkkkkkkkkk...",
+	".kgggggggggggggggggggggk..",
+	".kkkkkkkkkkkkkkkkkkkkkkk..",
+	".kdddddddddddddddddddddk..",
+	"..kkkkkkkkkkkkkkkkkkkkk...",
+]
+
+const BOAT_YACHT := [
+	"..........................",
+	"..........................",
+	"..........................",
+	"..........kkkkk...........",
+	".........kccccck..........",
+	"......kkkkkkkkkkkkk.......",
+	"......kwcwcwcwcwcwk.......",
+	"kkkkkkkkkkkkkkkkkkkkkkkkk.",
+	"kgggggggggggggggggggggggk.",
+	".kgyggggggggggggggggggyk..",
+	"..kGGGGGGGGGGGGGGGGGGGk...",
+	"...kkkkkkkkkkkkkkkkkkk....",
+]
+
+const BOAT_SUB := [
+	"..........................",
+	"..........................",
+	"...........k..............",
+	"...........kk.............",
+	"...........k..............",
+	"........kkkkkkk...........",
+	"......kkgggggggkk.........",
+	"...kkkgggcggcggcgggkk.....",
+	"..kggggggggggggggggggk....",
+	"..kgggggggggggggggggggkk..",
+	"...kkgggggggggggggggkk.k..",
+	".....kkkkkkkkkkkkkkk......",
+]
+
+const PET_HAMSTER := [
+	"............",
+	"............",
+	"............",
+	"............",
+	"............",
+	"...kk..kk...",
+	"..kaakkaak..",
+	".kaaaaaaaak.",
+	".kaekaaekak.",
+	".kaaabbaaak.",
+	".kwwwwwwwwk.",
+	"..kkkkkkkk..",
+]
+
+const PET_BUNNY := [
+	"............",
+	"............",
+	"...kk..kk...",
+	"...kbk.kbk..",
+	"...kak.kak..",
+	"..kaaakaaak.",
+	".kaaaaaaaaak",
+	".kaekaaaekak",
+	".kaaaabaaaak",
+	"..kaaaaaaak.",
+	"..kakkkkkak.",
+	"..kk.....kk.",
+]
+
+const PET_PUPPY := [
+	"............",
+	"............",
+	"............",
+	".kk......kk.",
+	"kAAk....kAAk",
+	"kAakkkkkkaAk",
+	".kaaaaaaaak.",
+	".kaekaaekak.",
+	".kaaakkaaak.",
+	"..kaaaaaak..",
+	"..kakkkkak..",
+	"..kk....kk..",
+]
+
+const PET_TURTLE := [
+	"............",
+	"............",
+	"............",
+	"............",
+	"............",
+	"............",
+	"....kkkk....",
+	"..kkAaAakk..",
+	".kAaAaAaAak.",
+	"kkaAaAaAaAkk",
+	"kbkkkkkkkkbk",
+	".kk......kk.",
+]
+
+const PET_PARROT := [
+	"............",
+	"....kkk.....",
+	"...krrrk....",
+	"..krwkrrk...",
+	"..krrrrrkk..",
+	"...kryrrrk..",
+	"...kgggggk..",
+	"..kgggggggk.",
+	"..kbbbbbbk..",
+	"...kbbbbk...",
+	"....kyyk....",
+	"....k..k....",
+]
+
+const PET_DRAGON := [
+	"............",
+	"..k......k..",
+	".kAk....kAk.",
+	".kAAkkkkAAk.",
+	"..kaaaaaak..",
+	".kaekaaekak.",
+	".kaaaaaaaak.",
+	"..kawwwwak..",
+	"kkkaaaaaakkk",
+	"kAAkaaaakAAk",
+	".kk.kaak.kk.",
+	"....kk.kk...",
+]
+
 const BASE_PAL := {
 	"k": "1d1424", "w": "fffaf0", "e": "1d1424", "b": "ff8fb0", "m": "8a3048",
 	"y": "ffe066", "c": "7fd8ff", "d": "6b6b7a", "B": "1d1424", "H": "3b2f6b", "r": "e8364f",
@@ -349,6 +529,11 @@ const PERSON_LOOKS := {
 	"banker": {"s": "e8b890", "h": "2a1a1a", "c": "ffd030", "p": "3a3a48"},
 	"broker": {"s": "c88a5c", "h": "c0c0d0", "c": "3a3a58", "p": "2a2a38"},
 	"bookie": {"s": "ffd2a6", "h": "ff8f6a", "c": "e8364f", "p": "fffaf0"},
+	"sailor2": {"s": "c88a5c", "h": "fffaf0", "c": "4aa8ff", "p": "fffaf0"},
+	"pam": {"s": "f5c08f", "h": "ff8f6a", "c": "8ef04a", "p": "4a6a8a"},
+	"mom": {"s": "ffd2a6", "h": "7a4a2a", "c": "ff9ad0", "p": "6a4a8a"},
+	"dad": {"s": "f0b890", "h": "3a2a1a", "c": "4a8aff", "p": "3a3a48"},
+	"sib": {"s": "ffd2a6", "h": "5a3420", "c": "ffd030", "p": "e8364f"},
 	"iris": {"s": "ffd2a6", "h": "b36bc2", "c": "ff9ad0", "p": "fffaf0"},
 	"marshal": {"s": "f5c08f", "h": "1d1424", "c": "fffaf0", "p": "1d1424"},
 	"gardener": {"s": "e0a878", "h": "e8e8f0", "c": "8ef04a", "p": "7a5a3a"},
@@ -502,6 +687,18 @@ func _build_sprites() -> void:
 	tex["car_truck"] = make_tex(CAR_TRUCK, {"g": "ff9ad0", "G": "c86a9a", "s": "ffd2a6", "h": "5a3420"})
 	tex["car_limo"] = make_tex(CAR_LIMO, {"g": "fff0fa", "G": "d8a8c8", "s": "ffd2a6", "h": "5a3420"})
 	tex["car_saucer"] = make_tex(CAR_SAUCER, {"g": "a8b8c8", "G": "6a7a8a", "s": "ffd2a6", "h": "5a3420"})
+	tex["boat_rowboat"] = make_tex(BOAT_ROWBOAT, {"g": "c8884a", "G": "8a5a2a"})
+	tex["boat_canoe"] = make_tex(BOAT_CANOE, {"g": "d8283c", "G": "8a1424"})
+	tex["boat_speedboat"] = make_tex(BOAT_SPEEDBOAT, {"g": "4aa8ff", "G": "2a5a9a"})
+	tex["boat_pontoon"] = make_tex(BOAT_PONTOON, {"g": "8ef04a", "G": "4a8a2a"})
+	tex["boat_yacht"] = make_tex(BOAT_YACHT, {"g": "fff0fa", "G": "d8a8c8"})
+	tex["boat_sub"] = make_tex(BOAT_SUB, {"g": "ffd030", "G": "b8901a"})
+	tex["pet_hamster"] = make_tex(PET_HAMSTER, {"a": "e8b070", "b": "ff8fb0"})
+	tex["pet_bunny"] = make_tex(PET_BUNNY, {"a": "fff8f4", "b": "ffb0c8"})
+	tex["pet_puppy"] = make_tex(PET_PUPPY, {"a": "d8a060", "A": "8a5a2a"})
+	tex["pet_turtle"] = make_tex(PET_TURTLE, {"a": "5aa84a", "A": "2f6a2a", "b": "a8d878"})
+	tex["pet_parrot"] = make_tex(PET_PARROT, {"r": "e8364f", "g": "5ac85a", "b": "4aa8ff", "y": "ffd030"})
+	tex["pet_dragon"] = make_tex(PET_DRAGON, {"a": "ff8fc0", "A": "b36bc2"})
 	# battle soul: a tiny gumdrop
 	tex["soul"] = make_tex([
 		"..kk..", ".kyyk.", "kywyyk", "kyyyyk", "kyyyyk", ".kkkk.",
@@ -977,6 +1174,12 @@ func _build_tiles() -> void:
 	_rect(sg, 1, 1, 14, 1, Color("c8956a")); _rect(sg, 1, 8, 14, 1, Color("c8956a"))
 	tiles["sign"] = _t(sg)
 	_build_nature_tiles(grass, grass_v)
+	var cool := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	_rect(cool, 2, 5, 12, 10, Color("1d1424"))
+	_rect(cool, 3, 6, 10, 8, Color("4aa8ff"))
+	_rect(cool, 3, 6, 10, 2, Color("fffaf0"))
+	_rect(cool, 6, 9, 4, 2, Color("8fd8ff"))
+	tiles["cooler"] = _t(cool)
 	tiles["furni"] = _t(Image.create_empty(16, 16, false, Image.FORMAT_RGBA8))   # floor shows through; the decoration is drawn as a sprite
 
 

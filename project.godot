@@ -22,6 +22,7 @@ X="*res://scripts/extras.gd"
 J="*res://scripts/jobs.gd"
 Net="*res://scripts/net.gd"
 D="*res://scripts/decor.gd"
+Lake="*res://scripts/lake.gd"
 
 [display]
 

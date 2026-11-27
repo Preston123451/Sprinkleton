@@ -292,7 +292,7 @@ func _process(delta: float) -> void:
 		_pos_t = 0.1
 		var w = G.world
 		_pos.rpc({"area": G.area, "x": w.pos.x, "y": w.pos.y, "dir": w.dir, "mv": w.moving, "drv": w.driving,
-			"look": G.player_look() if G.age > 0 else "player", "hat": str(G.xget("hat", "")), "car": int(G.car.get("armor", 1)), "cm": G.car_model(),
+			"look": G.player_look() if G.age > 0 else "player", "hat": str(G.xget("hat", "")), "car": int(G.car.get("armor", 1)), "cm": G.car_model(), "boat": Lake.boat_model() if Lake.boating else "",
 			"mode": G.mode})
 	for id in remotes:
 		var r: Dictionary = remotes[id]
@@ -346,7 +346,7 @@ func _pos(p: Dictionary) -> void:
 		r["pos"] = tgt
 	r["target"] = tgt
 	r["name"] = roster[id]
-	for k in ["area", "dir", "look", "hat", "mode", "cm"]:
+	for k in ["area", "dir", "look", "hat", "mode", "cm", "boat"]:
 		r[k] = p.get(k, "")
 	r["moving"] = bool(p.get("mv", false))
 	r["driving"] = bool(p.get("drv", false))

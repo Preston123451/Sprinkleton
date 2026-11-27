@@ -5,7 +5,7 @@ const TS := 16
 const ZOOM := 2.0
 const VIEW := Vector2(320, 180)
 const W := 200
-const H := 120
+const H := 176
 const CITY_EDGE := 96
 const FUEL_PER_TILE := 0.28
 
@@ -14,7 +14,7 @@ enum { GRASS, ROAD, SIDEWALK, WATER, TREE, BUSH, FLOWER, SAND, BRIDGE, BLDG, DOO
 	SHELF, TURRET, BUS_SIGN, DIRT, LOLLI_TREE, MINT_FENCE, CRYSTAL, TV, FRIDGE, ARCADE, TOOLS, CANDY_SHELF,
 	SODA_TABLE, FLOOR_TILE, FLOOR_METAL, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
 	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM,
-	TRAIL, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, STUMP, FURNI }
+	TRAIL, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, STUMP, FURNI, COOLER }
 
 const TILE_TEX := {
 	GRASS: "grass", ROAD: "road", SIDEWALK: "sidewalk", WATER: "water", TREE: "tree", BUSH: "bush",
@@ -28,12 +28,12 @@ const TILE_TEX := {
 	BELL: "bell", BOARD: "board", DESK: "desk", CONVEYOR: "conveyor", STOVE: "stove", MAILBOX: "mailbox",
 	PAINTING: "painting", PEDESTAL: "pedestal", PLAQUE: "plaque", CASE: "case", AQUARIUM: "aquarium",
 	TRAIL: "trail", MUSHROOM: "mushroom", LOG: "log", CAMPFIRE: "campfire", BERRY: "berry", STAMP: "stamp",
-	TELESCOPE: "telescope", FALLS: "falls", STUMP: "stump", FURNI: "furni",
+	TELESCOPE: "telescope", FALLS: "falls", STUMP: "stump", FURNI: "furni", COOLER: "cooler",
 }
 const SOLID := [WATER, TREE, BUSH, BLDG, DOOR, FENCE, CANYON, GATE, WALL, COUNTER, ROCK, PUMP, BENCH, LAMP,
 	POT, BED, TABLE, SHELF, TURRET, BUS_SIGN, LOLLI_TREE, MINT_FENCE, CRYSTAL, TV, FRIDGE, ARCADE, TOOLS,
 	CANDY_SHELF, SODA_TABLE, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
-	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, FURNI]
+	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, FURNI, COOLER]
 
 # Buildings: x,y = top-left tile, door at bottom-center.
 const BUILDINGS := [
@@ -65,15 +65,19 @@ const BUILDINGS := [
 	{"id": "loft", "name": "LICORICE LOFT", "x": 40, "y": 110, "w": 7, "h": 6, "roof": "3a2a3a", "wall": "f0e0e8", "night": true},
 	{"id": "castle", "name": "COTTON CANDY CASTLE", "x": 63, "y": 108, "w": 12, "h": 8, "roof": "ffc8ec", "wall": "fffaff", "night": true},
 	# ---- v0.3: money + museums
-	{"id": "bank", "name": "GUMDROP BANK", "x": 18, "y": 37, "w": 12, "h": 6, "roof": "ffd030", "wall": "fffbe8", "night": false},
-	{"id": "rumble_museum", "name": "CANDY RUMBLE MUSEUM", "x": 44, "y": 36, "w": 12, "h": 7, "roof": "e8364f", "wall": "f4f0f0", "night": false},
-	{"id": "history", "name": "CANDY HISTORY MUSEUM", "x": 64, "y": 15, "w": 12, "h": 7, "roof": "c8954a", "wall": "f8f0e0", "night": false},
+	{"id": "bank", "name": "GUMDROP BANK", "x": 18, "y": 34, "w": 11, "h": 5, "roof": "ffd030", "wall": "fffbe8", "night": false},
+	{"id": "rumble_museum", "name": "CANDY RUMBLE MUSEUM", "x": 43, "y": 34, "w": 11, "h": 6, "roof": "e8364f", "wall": "f4f0f0", "night": false},
+	{"id": "history", "name": "CANDY HISTORY MUSEUM", "x": 64, "y": 12, "w": 11, "h": 6, "roof": "c8954a", "wall": "f8f0e0", "night": false},
 	{"id": "art", "name": "ART MUSEUM", "x": 49, "y": 109, "w": 10, "h": 7, "roof": "8a6ad8", "wall": "fffaff", "night": false},
 	{"id": "speedway", "name": "SUGAR SPEEDWAY", "x": 78, "y": 108, "w": 14, "h": 8, "roof": "ff8f6a", "wall": "fff0e0", "night": false},
 	# ---- v0.5: jobs + nature
 	{"id": "ranger", "name": "RANGER STATION", "x": 103, "y": 77, "w": 8, "h": 5, "roof": "4a8a4a", "wall": "f0e0c0", "night": false},
 	{"id": "clinic", "name": "SMILE CLINIC", "x": 88, "y": 96, "w": 6, "h": 5, "roof": "7fd8ff", "wall": "ffffff", "night": false},
 	{"id": "news", "name": "SPRINKLE TIMES", "x": 87, "y": 14, "w": 7, "h": 5, "roof": "3a3a48", "wall": "f4f0e8", "night": false},
+	# ---- v0.9: pets + Lake Lollipop
+	{"id": "petshop", "name": "PET PALACE", "x": 64, "y": 34, "w": 8, "h": 5, "roof": "ffb030", "wall": "fff8e8", "night": false},
+	{"id": "marina", "name": "LAKE LOLLIPOP MARINA", "x": 28, "y": 121, "w": 13, "h": 5, "roof": "4aa8ff", "wall": "f0f8ff", "night": true},
+	{"id": "houseboat", "name": "HOUSEBOAT", "x": 88, "y": 137, "w": 7, "h": 5, "roof": "ff8fb0", "wall": "fff0f6", "night": true},
 	{"id": "plant", "name": "PEPPERMINT PLANT", "x": 180, "y": 20, "w": 14, "h": 8, "roof": "e8364f", "wall": "f4f0f0", "night": true},
 ]
 
@@ -181,6 +185,19 @@ const INTERIORS := {
 	"news": {"w": 12, "h": 8, "floor": FLOOR, "wall": WALL,
 		"obj": [[DESK, 2, 3], [DESK, 4, 3], [DESK, 8, 3], [SHELF, 10, 2], [TABLE, 6, 5], [BOARD, 1, 2]],
 		"npc": [["ned", 6, 2, "kid3", "Editor Ned"]]},
+	"marina": {"w": 16, "h": 8, "floor": FLOOR, "wall": WALL,
+		"obj": [[COUNTER, 2, 3, 5, 1], [COUNTER, 10, 3, 4, 1], [COOLER, 1, 5], [COOLER, 14, 5], [AQUARIUM, 7, 2, 2, 1], [RUG, 7, 5, 2, 1]],
+		"npc": [["coral", 4, 2, "sailor2", "Captain Coral"], ["flo", 12, 2, "lady", "Fishmonger Flo"], ["pike", 3, 6, "finn", "Old Man Pike"]]},
+	"houseboat": {"w": 12, "h": 7, "floor": FLOOR, "wall": WALL_DARK,
+		"obj": [[BED, 2, 2], [COOLER, 9, 2], [FRIDGE, 6, 2], [RUG, 4, 4, 3, 1], [POT, 10, 4]],
+		"npc": []},
+	"petshop": {"w": 12, "h": 8, "floor": FLOOR_TILE, "wall": WALL,
+		"obj": [[COUNTER, 3, 3, 6, 1], [AQUARIUM, 1, 2], [SHELF, 10, 2], [RUG, 5, 5, 2, 1], [POT, 10, 5]],
+		"npc": [["pam", 6, 2, "pam", "Pet Shop Pam"]]},
+	"hometown": {"w": 22, "h": 12, "floor": FLOOR, "wall": WALL,
+		"obj": [[BED, 2, 2], [TV, 15, 2], [FRIDGE, 19, 2], [TABLE, 9, 5, 3, 1], [RUG, 8, 7, 5, 2], [SHELF, 5, 2], [POT, 1, 9], [POT, 20, 9],
+			[BENCH, 14, 6], [BENCH, 15, 6], [BOARD, 12, 2]],
+		"npc": [["mom", 10, 4, "mom", "Mom"], ["dad", 13, 5, "dad", "Dad"], ["sib", 4, 7, "sib", "Little Sib"]]},
 	"grandma": {"w": 12, "h": 8, "floor": FLOOR, "wall": WALL,
 		"obj": [[BED, 9, 2], [RUG, 4, 4, 3, 2], [POT, 1, 2], [TABLE, 5, 2]],
 		"npc": [["grandma_in", 3, 3, "grandma", "Grandma Fudge"]]},
@@ -376,6 +393,7 @@ func _gen_map() -> void:
 	setT(95, 28, SIGN)
 	# v0.5: greenway + woods + trails
 	J.gen_paths(self, rng)
+	Lake.gen(self, rng)
 	# buildings
 	for b in BUILDINGS:
 		fill(b["x"], b["y"], b["w"], b["h"], BLDG)
@@ -387,6 +405,7 @@ func _gen_map() -> void:
 		if below in SOLID or below == GRASS:
 			if below != ROAD and below != SIDEWALK and below != LOT:
 				setT(d.x, d.y + 1, PATH)
+	_gen_door_paths()
 	# bay boardwalk + fountain plaza
 	fill(39, 80, 20, 3, PATH)
 	setT(48, 81, BENCH)
@@ -507,6 +526,43 @@ func _gen_park(rng: RandomNumberGenerator) -> void:
 		setT(p[0], p[1], BENCH)
 	for p in [[28, 15], [30, 16], [19, 17], [32, 20], [18, 20]]:
 		setT(p[0], p[1], FLOWER)
+
+
+## A little footpath from every door to the nearest road / sidewalk / path.
+func _gen_door_paths() -> void:
+	var goal := [ROAD, SIDEWALK, LOT, HIGHWAY, TRAIL]
+	var walk_through := [GRASS, FLOWER, TREE, BUSH, LOLLI_TREE, SAND, DIRT, ROCK, CRYSTAL, PATH, STUMP, BRIDGE]
+	for d in door_at:
+		var start: Vector2i = d + Vector2i(0, 1)
+		if T(start.x, start.y) in goal:
+			continue
+		var prev := {start: start}
+		var q := [start]
+		var found := Vector2i(-1, -1)
+		var steps := 0
+		while q.size() > 0 and steps < 4000:
+			steps += 1
+			var p: Vector2i = q.pop_front()
+			if p != start and T(p.x, p.y) in goal:
+				found = p
+				break
+			for dv in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+				var n: Vector2i = p + dv
+				if prev.has(n) or n.x < 1 or n.y < 1 or n.x >= W - 1 or n.y >= H - 1:
+					continue
+				var tt := T(n.x, n.y)
+				if tt in goal or tt in walk_through:
+					prev[n] = p
+					q.append(n)
+		if found.x < 0:
+			continue
+		var c: Vector2i = prev[found]
+		while c != start:
+			if T(c.x, c.y) != BRIDGE:
+				setT(c.x, c.y, PATH)
+			c = prev[c]
+		if T(start.x, start.y) != BRIDGE:
+			setT(start.x, start.y, PATH)
 
 
 func _near_any(x: int, y: int, kinds: Array, r: int) -> bool:
@@ -731,7 +787,9 @@ func _move(delta: float) -> void:
 			dir = "up" if v.y < 0 else "down"
 		anim_t += delta
 	var speed := 72.0
-	if driving:
+	if Lake.boating:
+		speed = Lake.boat_speed()
+	elif driving:
 		speed = G.car_speed()
 		if car_busted():
 			speed = 35.0
@@ -771,10 +829,15 @@ func _move(delta: float) -> void:
 	if in_interior():
 		var ft := Vector2i(int(pos.x / TS), int(pos.y / TS))
 		if tile_at(ft.x, ft.y) == EXIT:
-			exit_building(G.area)
+			if G.area == "hometown":
+				run(Lake.leave_hometown)
+			else:
+				exit_building(G.area)
 
 
 func _box(p: Vector2) -> Rect2:
+	if Lake.boating:
+		return Rect2(p.x - 6, p.y - 5, 12, 6)
 	if driving:
 		return Rect2(p.x - 7, p.y - 6, 14, 7)
 	return Rect2(p.x - 5, p.y - 4, 10, 6)
@@ -786,6 +849,12 @@ func _try_move(d: Vector2) -> void:
 	var np := pos + d
 	var r := _box(np)
 	var corners := [r.position, r.position + Vector2(r.size.x, 0), r.position + Vector2(0, r.size.y), r.end]
+	if Lake.boating:
+		for c in corners:
+			if not Lake.boat_can_enter(tile_at(int(floor(c.x / TS)), int(floor(c.y / TS)))):
+				return
+		pos = np
+		return
 	for c in corners:
 		var tx := int(floor(c.x / TS))
 		var ty := int(floor(c.y / TS))
@@ -862,6 +931,9 @@ func jump_height() -> float:
 func _toggle_car() -> void:
 	if in_interior():
 		return
+	if Lake.boating:
+		Lake.hop_off()
+		return
 	if driving:
 		# hop out next to the car
 		for off in [Vector2(0, 14), Vector2(0, -14), Vector2(16, 0), Vector2(-16, 0)]:
@@ -909,6 +981,11 @@ func _interact() -> void:
 		if fp.distance_to(pet_pos) < 16:
 			run(X.pet_pet)
 			return
+	if in_interior():
+		var hp := D.pet_at(Vector2(ft.x * TS + 8, ft.y * TS + 8))
+		if not hp.is_empty():
+			run(D.pet_house_pet.bind(hp))
+			return
 	if G.area == "out" and not driving:
 		var cr := J.critter_at(Vector2(ft.x * TS + 8, ft.y * TS + 8))
 		if not cr.is_empty():
@@ -927,6 +1004,9 @@ func _interact() -> void:
 		run(S.car_menu)
 		return
 	var tt := tile_at(ft.x, ft.y)
+	if Lake.boating:
+		run(Lake.boat_menu)
+		return
 	if driving:
 		if tt == PUMP:
 			run(S.interact_tile.bind("pump", ft))
@@ -971,6 +1051,7 @@ func _interact() -> void:
 		FALLS: key = "falls"
 		STUMP: key = "stump"
 		FURNI: key = "furni"
+		COOLER: key = "cooler"
 		SODA_TABLE: key = "soda_table"
 		PEDESTAL: key = "pedestal"
 		PLAQUE: key = "plaque"
@@ -1262,7 +1343,7 @@ func _draw() -> void:
 				continue
 			var sp := to_screen(Vector2(tx * TS, ty * TS), c)
 			# under-layer for tiles that have transparent parts
-			if tt in [COUNTER, BED, TABLE, TV, POT, FRIDGE, SODA_TABLE, TOOLS, ARCADE, SHELF, CANDY_SHELF, RUG, EXIT, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX, PEDESTAL, PLAQUE, CASE, BENCH, FURNI] and in_interior():
+			if tt in [COUNTER, BED, TABLE, TV, POT, FRIDGE, SODA_TABLE, TOOLS, ARCADE, SHELF, CANDY_SHELF, RUG, EXIT, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX, PEDESTAL, PLAQUE, CASE, BENCH, FURNI, COOLER] and in_interior():
 				draw_texture_rect(Art.tile_tex(TILE_TEX[interior_floor()]), Rect2(sp, sz), false)
 			elif tt in [LAMP, BENCH, BUS_SIGN] and not in_interior():
 				var under := "grass"
@@ -1303,6 +1384,8 @@ func _draw() -> void:
 		ents.append(["pet", pet_pos.y, null])
 	for je in J.world_ents():
 		ents.append(je)
+	if in_interior():
+		ents.append_array(D.world_pet_ents())
 	if Net.active:
 		for rid in Net.remotes:
 			var rp: Dictionary = Net.remotes[rid]
@@ -1321,6 +1404,7 @@ func _draw() -> void:
 			"gumball": _draw_sprite("gumball_machine", false, Vector2(e[2].x * TS + 8, e[2].y * TS + 12), c)
 			"j": J.draw_ent(self, e[2], c)
 			"remote": _draw_remote(e[2], c)
+			"hpet": D.draw_pet(self, e[2], c)
 			"pet": _draw_sprite("kitten", pet_flip, pet_pos, c, 1.0, Color.WHITE, absf(sin(t * 8.0)) * (1.5 if pet_moving else 0.0))
 	for s in shots:
 		var sp2 := to_screen(s["pos"], c)
@@ -1487,6 +1571,9 @@ func _walk_frame(at: float, mov: bool) -> int:
 
 
 func _draw_player(c: Vector2) -> void:
+	if Lake.boating:
+		_draw_boat(pos, c, Lake.boat_model(), G.player_look(), moving)
+		return
 	if driving:
 		_draw_car(pos, c, true)
 		return
@@ -1506,6 +1593,23 @@ func _draw_player(c: Vector2) -> void:
 		draw_texture_rect(ht, Rect2(head, hs), false, mod)
 
 
+func _draw_boat(p: Vector2, c: Vector2, model: String, look: String, mv: bool) -> void:
+	var bob := sin(t * 3.0) * 1.0
+	var key := "boat_" + model
+	if not Art.tex.has(key):
+		key = "boat_rowboat"
+	var sp := to_screen(p, c)
+	# wake ripples
+	if mv:
+		for i in 3:
+			var a := fmod(t * 2.0 + i * 0.33, 1.0)
+			draw_arc(sp + Vector2(0, 6), 10 + a * 18, 0.2, PI - 0.2, 10, Color(1, 1, 1, 0.45 * (1.0 - a)), 2.0)
+	var sk := _sprite_key(look, "down", 0)
+	if model != "sub":
+		_draw_sprite(sk[0], false, p + Vector2(0, -6 + bob), c, 0.9)
+	_draw_sprite(key, dir == "left", p + Vector2(0, 4 + bob), c)
+
+
 ## Another online player (drawn with their name above them).
 func _draw_remote(r: Dictionary, c: Vector2) -> void:
 	var p: Vector2 = r["pos"]
@@ -1513,7 +1617,10 @@ func _draw_remote(r: Dictionary, c: Vector2) -> void:
 	if sp.x < -60 or sp.x > 700 or sp.y < -80 or sp.y > 440:
 		return
 	var head_y := -40.0
-	if bool(r.get("driving", false)):
+	if str(r.get("boat", "")) != "":
+		_draw_boat(p, c, str(r["boat"]), str(r.get("look", "player")), bool(r.get("moving", false)))
+		head_y = -46.0
+	elif bool(r.get("driving", false)):
 		_draw_sprite(G.car_tex_key(str(r.get("cm", "kart")), int(r.get("car", 1))), str(r.get("dir", "")) == "left", p + Vector2(0, 2), c, 1.0, Color.WHITE, 3.0 if str(r.get("cm", "")) == "saucer" else 0.0)
 		head_y = -44.0
 	else:

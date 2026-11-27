@@ -196,6 +196,9 @@ func run() -> void:
 			map_image(a.substr(9))
 			get_tree().quit()
 			return
+	if OS.get_cmdline_user_args().has("--lake"):
+		await lake_test()
+		return
 	if OS.get_cmdline_user_args().has("--decor"):
 		await decor_test()
 		return
@@ -1747,3 +1750,141 @@ func map_image(path: String) -> void:
 		img.fill_rect(Rect2i(n[1] * k, n[2] * k, k, k), Color.MAGENTA)
 	img.save_png(path)
 	print("map image saved ", W.W, "x", W.H)
+
+
+func _check(ok: bool, what: String) -> void:
+	results.append(("OK " if ok else "FAIL ") + what)
+
+
+func lake_test() -> void:
+	var W = G.world
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.coins = 200000
+	G.clock = 10 * 60
+	G.set_flag("own_cottage")
+	W.set_area("out", Vector2i(42, 32))
+	# ---- pets
+	var stop_after := func(cond: Callable):
+		while not cond.call():
+			await get_tree().process_frame
+		pattern = ["cancel", "cancel", "ok"]
+	stop_after.call(func(): return D.house_pets().size() >= 1)
+	await _talk_in("petshop", "pam", ["ok"], 60)
+	print("pets: ", D.house_pets())
+	_check(D.house_pets().size() >= 1 and D.house_pets()[0]["home"] == "cottage", "adopted a house pet")
+	W.enter_building("cottage")
+	G.mode = "world"
+	for i in 90:
+		await get_tree().process_frame
+	print("pet ents in cottage: ", D.pet_ents.size(), " pos ", D.pet_ents[0]["pos"] if D.pet_ents.size() > 0 else "-")
+	_check(D.pet_ents.size() >= 1, "pet lives in the house")
+	if D.pet_ents.size() > 0:
+		pattern = ["ok"]
+		await step("pet the pet", D.pet_house_pet.bind(D.pet_ents[0]), 20)
+	W.set_area("out", Vector2i(42, 32))
+	G.mode = "world"
+	_check(D.pet_ents.is_empty() or G.area == "out", "pets don't follow you outside")
+	# ---- boats at the marina
+	stop_after.call(func(): return Lake.boats_owned().size() >= 1)
+	await _talk_in("marina", "coral", ["ok"], 60)
+	print("boats: ", Lake.boats_owned(), " current ", Lake.boat_model())
+	_check(Lake.boats_owned().size() >= 1, "bought a boat")
+	# launch from the end of the marina pier
+	W.set_area("out", Vector2i(Lake.PIER_X, 139))
+	G.mode = "world"
+	W.dir = "down"
+	var water := Vector2i(Lake.PIER_X, 141)
+	print("tile below pier end: ", W.T(water.x, water.y), " water=", W.WATER)
+	pattern = ["ok"]
+	await step("launch boat", S.interact_tile.bind("water", water), 20)
+	_check(Lake.boating, "sailing on the lake")
+	# sail around
+	G.mode = "world"
+	W.busy = false
+	auto = false
+	var p0: Vector2 = W.pos
+	_hold("right")
+	await wait(1.0)
+	_hold("down")
+	await wait(0.6)
+	_hold("")
+	auto = true
+	var tp := Vector2i(int(W.pos.x / 16), int(W.pos.y / 16))
+	print("boat moved ", p0, " -> ", W.pos, " tile ", W.T(tp.x, tp.y))
+	_check(W.pos.distance_to(p0) > 20 and W.T(tp.x, tp.y) == W.WATER, "boat moves and stays on water")
+	# boat menu: fish, sell, sleep
+	pattern = ["ok"]
+	await step("fish from boat", Lake.boat_menu, 60)
+	print("items after fishing: ", G.items)
+	G.add_item("fish_9", 2)
+	var c0 := G.coins
+	pattern = ["ok"]
+	await step("sell from boat cooler", X.sell_fish.bind("Fish Cooler", ""), 30)
+	print("cooler sold for ", G.coins - c0)
+	_check(G.coins > c0, "sold fish from the boat")
+	G.clock = 22 * 60
+	var day0 := G.day
+	pattern = ["ok"]
+	await step("sleep on boat", Lake.boat_sleep, 60)
+	print("boat sleep: day ", day0, " -> ", G.day, " save px ", G.px, ",", G.py)
+	_check(G.day == day0 + 1, "slept in the boat's bed")
+	var sp := Vector2i(int(G.px / 16), int(G.py / 16))
+	_check(W.T(sp.x, sp.y) != W.WATER, "save never puts you in the water")
+	# hop off next to the pier
+	W.pos = Vector2(Lake.PIER_X * 16 + 8 + 16, 138 * 16 + 10)
+	print("hop-off spot tile ", W.T(Lake.PIER_X + 1, 138))
+	var off: bool = Lake.hop_off()
+	_check(off and not Lake.boating, "hopped off onto the pier")
+	# ---- fisherman job at midnight
+	G.clock = 0.5 * 60
+	G.add_item("fish_10", 2)
+	G.add_item("fish_0", 2)
+	var c1 := G.coins
+	await _talk_in("marina", "pike", ["ok"], 40)
+	print("pike paid ", G.coins - c1, " fisher rank xp ", G.jobs.get("fisher", 0), " at clock ", int(G.clock))
+	_check(G.coins > c1 and int(G.jobs.get("fisher", 0)) == 1, "fisherman job works at midnight")
+	# ---- houseboat home
+	G.set_flag("own_houseboat")
+	W.set_area("out", Vector2i(42, 32))
+	pattern = ["ok"]
+	await step("enter houseboat", S.try_enter.bind("houseboat"), 30)
+	print("area ", G.area)
+	_check(G.area == "houseboat", "houseboat is a home you can enter")
+	G.add_item("fish_8", 3)
+	var c2 := G.coins
+	pattern = ["ok"]
+	await step("houseboat cooler", S.interact_tile.bind("cooler", Vector2i(9, 2)), 20)
+	_check(G.coins > c2, "sell fish at the houseboat")
+	# ---- hometown
+	W.set_area("out", Vector2i(40, 34))
+	G.mode = "world"
+	pattern = ["ok"]
+	await step("bus before a million", S.interact_tile.bind("bus_sign", Vector2i(39, 33)), 20)
+	_check(G.area == "out", "no bus home before a million")
+	G.set_flag("millionaire")
+	await step("bus home", S.interact_tile.bind("bus_sign", Vector2i(39, 33)), 60)
+	print("area after bus: ", G.area, " went_home ", G.flag("went_home"))
+	_check(G.area == "hometown" and G.flag("went_home"), "rode the bus home")
+	G.mode = "world"
+	for n in ["mom", "dad", "sib"]:
+		pattern = ["ok"]
+		await step("talk " + n, S.talk.bind(n), 20)
+	await step("photo album", S.interact_tile.bind("board", Vector2i(12, 2)), 20)
+	pattern = ["ok"]
+	await step("bus back", Lake.leave_hometown, 30)
+	print("back in ", G.area, " at ", W.pos / 16)
+	_check(G.area == "out", "bus back to Sprinkleton")
+	X.check_stickers()
+	print("stickers: ", G.xdict("stickers").keys())
+	G.save_game()
+	G.load_game()
+	_check(Lake.boats_owned().size() >= 1 and D.house_pets().size() >= 1, "boats + pets saved")
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print("LAKE RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
