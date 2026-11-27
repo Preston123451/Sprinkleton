@@ -1559,7 +1559,10 @@ func _draw_sprite(key: String, flip: bool, feet: Vector2, c: Vector2, scale: flo
 	# shadow
 	draw_rect(Rect2(to_screen(feet, c) + Vector2(-sz.x * 0.3, -4), Vector2(sz.x * 0.6, 6)), Color(0, 0, 0, 0.22))
 	if flip:
-		draw_texture_rect(tx, Rect2(sp + Vector2(sz.x, 0), Vector2(-sz.x, sz.y)), false, mod)
+		# mirror in place (a negative-width rect flips but also shifts the sprite in Godot 4)
+		draw_set_transform(sp + Vector2(sz.x, 0), 0.0, Vector2(-1, 1))
+		draw_texture_rect(tx, Rect2(Vector2.ZERO, sz), false, mod)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_texture_rect(tx, Rect2(sp, sz), false, mod)
 
