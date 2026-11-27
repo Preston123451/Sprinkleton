@@ -1,0 +1,37 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="Sprinkleton"
+config/description="Lost in a candy city. Survive the nightly Candy Rumble and find out who's behind it."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7")
+
+[autoload]
+
+G="*res://scripts/game.gd"
+Art="*res://scripts/art.gd"
+Sfx="*res://scripts/sfx.gd"
+Data="*res://scripts/data.gd"
+S="*res://scripts/story.gd"
+L="*res://scripts/life.gd"
+E="*res://scripts/economy.gd"
+X="*res://scripts/extras.gd"
+J="*res://scripts/jobs.gd"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.07, 0.05, 0.1, 1)

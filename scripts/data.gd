@@ -1,0 +1,276 @@
+extends Node
+## Static game data: gear, items, enemies, friends.
+
+const WEAPONS := {
+	"fists": {"name": "Pillow Punches", "atk": 0, "price": 0, "desc": "Soft. Very soft."},
+	"lollipop": {"name": "Lollipop", "atk": 2, "price": 0, "desc": "Your trusty swirl. Sticky."},
+	"licorice": {"name": "Licorice Whip", "atk": 4, "price": 60, "desc": "Snappy and chewy. ATK 4."},
+	"yoyo": {"name": "Jawbreaker Yo-Yo", "atk": 7, "price": 150, "desc": "Walks the dog. Bonks the frog. ATK 7."},
+	"hammer": {"name": "Rock Candy Hammer", "atk": 11, "price": 300, "desc": "Sparkly and heavy. ATK 11."},
+	"cannon": {"name": "Cotton Candy Cannon", "atk": 16, "price": 520, "desc": "Fluffy artillery. ATK 16."},
+}
+const WEAPON_ORDER := ["licorice", "yoyo", "hammer", "cannon"]
+
+const ARMORS := {
+	"none": {"name": "T-Shirt", "def": 0, "price": 0, "desc": "Says 'I <3 Sprinkleton'."},
+	"wrapper": {"name": "Wrapper Jacket", "def": 1, "price": 40, "desc": "Crinkly. DEF 1."},
+	"helmet": {"name": "Marshmallow Helmet", "def": 2, "price": 110, "desc": "Bouncy head safety. DEF 2."},
+	"choco": {"name": "Chocolate Armor", "def": 4, "price": 260, "desc": "Don't wear it in the sun. DEF 4."},
+	"crystal": {"name": "Rock Candy Suit", "def": 6, "price": 450, "desc": "Shiny and tough. DEF 6."},
+}
+const ARMOR_ORDER := ["wrapper", "helmet", "choco", "crystal"]
+
+# kind: heal / battle / car / key
+const ITEMS := {
+	"gummy_worm": {"name": "Gummy Worm", "kind": "heal", "heal": 10, "price": 8, "desc": "Heals 10 HP. Wiggly."},
+	"choco_bar": {"name": "Chocolate Bar", "kind": "heal", "heal": 25, "price": 20, "desc": "Heals 25 HP."},
+	"candy_floss": {"name": "Candy Floss", "kind": "heal", "heal": 999, "price": 60, "desc": "Heals ALL HP. Like eating a cloud."},
+	"gas_can": {"name": "Gas Can", "kind": "car", "fuel": 30, "price": 25, "desc": "Adds 30 fuel to your kart."},
+	"gumberry": {"name": "Gumberry", "kind": "heal", "heal": 8, "price": 4, "desc": "Heals 8 HP. Picked fresh in Gumdrop Woods."},
+	"toasty": {"name": "Toasty Marshmallow", "kind": "heal", "heal": 35, "price": 15, "desc": "Heals 35 HP. Golden and gooey."},
+	"fizz_cola": {"name": "Fizz Cola", "kind": "heal", "heal": 15, "price": 12, "desc": "Heals 15 HP. Bubbly!"},
+	"burp_blaster": {"name": "Burp Blaster", "kind": "battle", "price": 25, "desc": "Battle: an epic burp makes the enemy skip its attack."},
+	"rocket_root": {"name": "Rocket Root Beer", "kind": "battle", "price": 20, "desc": "Battle: your next BONK does double damage."},
+	"bubble_tea": {"name": "Bubble Tea", "kind": "battle", "price": 22, "desc": "Battle: a bubble shield halves damage this turn."},
+	"chill_soda": {"name": "Chill Soda", "kind": "battle", "price": 18, "desc": "Battle: share it with the enemy. +40 Chill."},
+	"old_poster": {"name": "Old Poster", "kind": "key", "price": 0, "desc": "'PEPPERMINT DAY! Starring General Grumblecane!' It's from 10 years ago."},
+	"apology": {"name": "Mayor's Letter", "kind": "key", "price": 0, "desc": "A sincere apology from Mayor Mallow, sealed with sprinkles."},
+	"gate_pass": {"name": "Plant Gate Pass", "kind": "key", "price": 0, "desc": "Opens the gate at the Peppermint Plant."},
+	"golden_sprinkles": {"name": "Golden Sprinkles", "kind": "key", "price": 0, "desc": "Chef Gumbo's secret ingredient. Shiny!"},
+	"gear": {"name": "Big Gear", "kind": "key", "price": 0, "desc": "A huge gear from Gina's garage, for the Candy Factory machine."},
+	"diploma": {"name": "Diploma", "kind": "key", "price": 0, "desc": "Sprinkleton School graduate! Unlocks better jobs."},
+	"lunchbox": {"name": "Lunchbox", "kind": "key", "price": 0, "desc": "Somebody's lost lunchbox. It has a name tag: 'TILT'."},
+	"shovel": {"name": "Shovel", "kind": "key", "price": 0, "desc": "For digging up fossils at sparkly spots in the Sugar Flats and on the beach."},
+	"rod": {"name": "Fishing Rod", "kind": "key", "price": 0, "desc": "Face any water and press Z to fish!"},
+	"fossil_0": {"name": "Gummysaurus Skull", "kind": "key", "price": 0, "desc": "A fossil! Donate it to Dr. Dig at the Candy History Museum."},
+	"fossil_1": {"name": "Taffy-dactyl Wing", "kind": "key", "price": 0, "desc": "A fossil! Donate it to Dr. Dig at the Candy History Museum."},
+	"fossil_2": {"name": "Jawbreaker Egg", "kind": "key", "price": 0, "desc": "A fossil! Donate it to Dr. Dig at the Candy History Museum."},
+	"fossil_3": {"name": "Licorice Trilobite", "kind": "key", "price": 0, "desc": "A fossil! Donate it to Dr. Dig at the Candy History Museum."},
+	"fossil_4": {"name": "The First Lollipop", "kind": "key", "price": 0, "desc": "A fossil! Donate it to Dr. Dig at the Candy History Museum."},
+	"fossil_5": {"name": "Sugar Mammoth Tusk", "kind": "key", "price": 0, "desc": "A fossil! Donate it to Dr. Dig at the Candy History Museum."},
+	"fish_0": {"name": "Gumfish", "kind": "fish", "price": 10, "desc": "A fish! Sell it to Finn or Captain Salt for 10 coins."},
+	"fish_1": {"name": "Licorice Eel", "kind": "fish", "price": 15, "desc": "A fish! Sell it to Finn or Captain Salt for 15 coins."},
+	"fish_2": {"name": "Swedish Fish", "kind": "fish", "price": 25, "desc": "A fish! Sell it to Finn or Captain Salt for 25 coins."},
+	"fish_3": {"name": "Jelly-fish", "kind": "fish", "price": 30, "desc": "A fish! Sell it to Finn or Captain Salt for 30 coins."},
+	"fish_4": {"name": "Cotton Candy Puffer", "kind": "fish", "price": 45, "desc": "A fish! Sell it to Finn or Captain Salt for 45 coins."},
+	"fish_5": {"name": "Rock Candy Crab", "kind": "fish", "price": 60, "desc": "A fish! Sell it to Finn or Captain Salt for 60 coins."},
+	"fish_6": {"name": "Golden Gummy Shark", "kind": "fish", "price": 150, "desc": "A fish! Sell it to Finn or Captain Salt for 150 coins."},
+	"fish_7": {"name": "Peppermint Whale", "kind": "fish", "price": 400, "desc": "A fish! Sell it to Finn or Captain Salt for 400 coins."},
+	"wallet": {"name": "Fancy Wallet", "kind": "key", "price": 0, "desc": "A wallet with initials 'T.T.' It's stuffed with coins."},
+}
+
+const HATS := {
+	"party": {"name": "Party Hat", "price": 50, "desc": "Every day is a party. Especially today."},
+	"propeller": {"name": "Propeller Cap", "price": 120, "desc": "Spins when you run. Does not make you fly. Probably."},
+	"chef": {"name": "Chef Hat", "price": 200, "desc": "Instantly 20% more fancy. Chef Gumbo approves."},
+	"top": {"name": "Top Hat", "price": 400, "desc": "Very fancy. Mayor Mallow is jealous."},
+	"crown": {"name": "Golden Crown", "price": 5000, "desc": "For true candy royalty. Shiny. VERY shiny."},
+}
+const HAT_ORDER := ["party", "propeller", "chef", "top", "crown"]
+
+const SNACK_SHOP := ["gummy_worm", "choco_bar", "candy_floss", "gas_can"]
+const SODA_MENU := ["fizz_cola", "burp_blaster", "rocket_root", "bubble_tea", "chill_soda"]
+
+# Friends you can team up with at the Fizzy Pop.
+const FRIENDS := {
+	"pip": {"name": "Pip", "sprite": "pip", "need_lv": 2, "fee": 30,
+		"desc": "Gumball kid. BONK: tosses gumballs. CHAT: cheers (+Chill).",
+		"bonk": 4, "chill": 12},
+	"taffy": {"name": "Taffy", "sprite": "taffy", "need_lv": 4, "fee": 80,
+		"desc": "Super stretchy. BONK: taffy slap. CHAT: stretchy hug (+lots of Chill).",
+		"bonk": 3, "chill": 22},
+	"choco": {"name": "Sir Choco", "sprite": "choco", "need_lv": 6, "fee": 150,
+		"desc": "Chocolate knight. Blocks half the candy that hits you.",
+		"bonk": 5, "chill": 8},
+	"fizz": {"name": "Fizz", "sprite": "fizz", "need_lv": 8, "fee": 250,
+		"desc": "Soda robot. Heals you a bit every turn.",
+		"bonk": 6, "chill": 10},
+}
+
+# Enemy patterns: rain, bounce, homing, sweep, rings, puff, hooks, spiral, stripes, canerain
+const ENEMIES := {
+	"gummy": {
+		"name": "Gummy Grumbler", "sprite": "gummy", "hp": 14, "atk": 3, "coins": [6, 10],
+		"jolly_bonk": 4, "jolly_friend": 7, "patterns": ["rain", "bounce"],
+		"intro": "A Gummy Grumbler wobbles up, waving a gummy worm like a sword!",
+		"flavor": ["Gummy Grumbler jiggles menacingly.", "Gummy Grumbler is chewing loudly.", "Smells like strawberries."],
+		"acts": [
+			{"name": "Compliment", "text": "You tell Gummy their squish is top tier. They turn even redder.", "chill": 35},
+			{"name": "Wobble Dance", "text": "You wobble. Gummy wobbles back. It's a wobble-off!", "chill": 30},
+			{"name": "Poke", "text": "You poke Gummy. BOING. They do NOT like that.", "chill": -10},
+		],
+		"chill_text": "Gummy Grumbler seems pretty chill now.",
+		"friend_text": "Gummy Grumbler gives you a squishy hug and bounces home.",
+		"bonk_text": "Gummy Grumbler gets a tummy ache and waddles home.",
+	},
+	"sour": {
+		"name": "Sour Sam", "sprite": "sour", "hp": 18, "atk": 4, "coins": [8, 12],
+		"jolly_bonk": 5, "jolly_friend": 9, "patterns": ["rain", "homing"],
+		"intro": "Sour Sam puckers up! 'First I'm sour... then I'm ANGRY!'",
+		"flavor": ["Sour Sam's face is scrunched.", "Sugar crystals fall off Sour Sam.", "Sour Sam: 'Pucker up, buttercup!'"],
+		"acts": [
+			{"name": "Make a Sour Face", "text": "You make the sourest face ever. Sam is impressed!", "chill": 35},
+			{"name": "Tell a Joke", "text": "'Why did the lemon stop? It ran out of juice!' Sam giggles.", "chill": 30},
+			{"name": "Say 'Too Sour'", "text": "'You're too sour, dude.' Sam gets MORE sour.", "chill": -15},
+		],
+		"chill_text": "Sour Sam is more sweet than sour now.",
+		"friend_text": "Sour Sam: 'You're alright, kid. Sweet AND sour.'",
+		"bonk_text": "Sour Sam puckers so hard he rolls away.",
+	},
+	"jelly": {
+		"name": "Jellybean Bandit", "sprite": "jelly", "hp": 16, "atk": 4, "coins": [10, 15],
+		"jolly_bonk": 5, "jolly_friend": 9, "patterns": ["homing", "bounce"],
+		"intro": "A Jellybean Bandit leaps out! 'Hand over your flavors!'",
+		"flavor": ["The Bandit's mask is a bit crooked.", "Jellybean Bandit counts their beans.", "You hear a tiny 'yeehaw'."],
+		"acts": [
+			{"name": "Guess Flavor", "text": "'Grape?' The Bandit gasps. 'How did you know?!' They're flattered.", "chill": 35},
+			{"name": "Offer a Bean", "text": "You offer an imaginary bean. The Bandit pretends to eat it. Cute.", "chill": 30},
+			{"name": "Call them Lima", "text": "'Hey, Lima Bean.' The Bandit is DEEPLY offended.", "chill": -20},
+		],
+		"chill_text": "The Jellybean Bandit lowers their bean shooter.",
+		"friend_text": "Jellybean Bandit tips their hat. 'Partners, then.'",
+		"bonk_text": "The Bandit spills their beans and scrambles away.",
+	},
+	"licorice": {
+		"name": "Licorice Larry", "sprite": "licorice", "hp": 24, "atk": 5, "coins": [12, 18],
+		"jolly_bonk": 7, "jolly_friend": 12, "patterns": ["sweep", "rain"],
+		"intro": "Licorice Larry stretches up tall. 'I'm the TWISTIEST guy in town!'",
+		"flavor": ["Larry twists and untwists.", "Larry is very proud of his length.", "Smells like anise. Hm."],
+		"acts": [
+			{"name": "Admire Twist", "text": "You admire Larry's twist. He spins happily.", "chill": 30},
+			{"name": "Play Jump Rope", "text": "You use Larry as a jump rope. He's thrilled!", "chill": 35},
+			{"name": "Ask if Black or Red", "text": "'Are you the black kind?' Larry is FURIOUS. 'I'm RED!'", "chill": -20},
+		],
+		"chill_text": "Licorice Larry has unwound. Totally relaxed.",
+		"friend_text": "Larry ties himself into a bow for you. Aww.",
+		"bonk_text": "Larry gets tangled up and hops home.",
+	},
+	"marsh": {
+		"name": "Marshmallow Mike", "sprite": "marsh", "hp": 32, "atk": 4, "coins": [14, 20],
+		"jolly_bonk": 8, "jolly_friend": 14, "patterns": ["puff", "bounce"],
+		"intro": "Marshmallow Mike plops down in front of you. 'You shall not... pass. Probably.'",
+		"flavor": ["Mike is very soft.", "Mike yawns. Fluffily.", "Mike looks like he wants a nap."],
+		"acts": [
+			{"name": "Tell Campfire Story", "text": "You tell a campfire story. Mike is... toasty. In a good way!", "chill": 30},
+			{"name": "Fluff Pillow", "text": "You fluff Mike like a pillow. He purrs?", "chill": 35},
+			{"name": "Mention S'mores", "text": "'Ever been in a s'more?' Mike panics!", "chill": -15},
+		],
+		"chill_text": "Marshmallow Mike is about to fall asleep.",
+		"friend_text": "Mike gives you a big soft high-five. Floof.",
+		"bonk_text": "Mike deflates a little and rolls home to puff back up.",
+	},
+	"donut": {
+		"name": "Donut Roller", "sprite": "donut", "hp": 28, "atk": 6, "coins": [16, 24],
+		"jolly_bonk": 9, "jolly_friend": 14, "patterns": ["rings", "rain"],
+		"intro": "A Donut Roller screeches to a stop. 'This is OUR highway, kid!'",
+		"flavor": ["The Donut Roller revs. With its mouth.", "Sprinkles fly off as it spins.", "There's a hole in its plan. Literally."],
+		"acts": [
+			{"name": "Rate Sprinkles", "text": "'10 out of 10 sprinkles.' The Donut Roller glows.", "chill": 30},
+			{"name": "Race Noises", "text": "You make VROOM noises together. Best friends?", "chill": 35},
+			{"name": "Dunk Joke", "text": "'Wanna get dunked in coffee?' The donut screams.", "chill": -20},
+		],
+		"chill_text": "The Donut Roller is rolling slow and easy.",
+		"friend_text": "The Donut Roller does a happy little spin and rolls off.",
+		"bonk_text": "The Donut Roller wobbles away like a dropped coin.",
+	},
+	"pete": {
+		"name": "Sour Patch Pete", "sprite": "pete", "hp": 30, "atk": 5, "coins": [25, 30],
+		"jolly_bonk": 10, "jolly_friend": 20, "patterns": ["homing", "sweep", "rain"],
+		"intro": "Sour Patch Pete blocks the road! 'The General said nobody snoops around!'",
+		"flavor": ["Pete keeps looking east, toward the old Peppermint Plant.", "Pete mutters: 'The General is gonna be mad...'", "Pete is holding a crumpled note."],
+		"acts": [
+			{"name": "Ask about General", "text": "'Who's the General?' Pete sweats. 'I... I can't say!' But he's softening.", "chill": 25},
+			{"name": "Make a Sour Face", "text": "Your sour face is legendary. Pete respects it.", "chill": 30},
+			{"name": "Promise Not to Tell", "text": "'I won't tell anyone it was you.' Pete relaxes a LOT.", "chill": 35},
+		],
+		"chill_text": "Pete looks ready to spill the beans.",
+		"friend_text": "Pete: 'Okay... okay. I'll tell you everything.'",
+		"bonk_text": "Pete tumbles away, dropping a crumpled note!",
+	},
+	"cloud": {
+		"name": "Cotton Candy Cloud", "sprite": "cloud", "hp": 26, "atk": 5, "coins": [14, 20],
+		"jolly_bonk": 8, "jolly_friend": 13, "patterns": ["puff", "rain"],
+		"intro": "A Cotton Candy Cloud floats down. 'I'm gonna RAIN on your parade! Literally! Sprinkles!'",
+		"flavor": ["The cloud drifts a little to the left.", "It smells like a carnival.", "The cloud is raining tiny sprinkles on itself."],
+		"acts": [
+			{"name": "Find Shapes", "text": "'That part looks like a bunny!' The cloud is DELIGHTED.", "chill": 35},
+			{"name": "Blow Gently", "text": "You blow on the cloud. It spins happily like a pinwheel.", "chill": 30},
+			{"name": "Take a Bite", "text": "You take a bite of the cloud. It is NOT okay with that.", "chill": -20},
+		],
+		"chill_text": "The Cotton Candy Cloud is fluffy and calm.",
+		"friend_text": "The cloud gives you a fluffy hug. Your hair is sticky now. Worth it.",
+		"bonk_text": "The cloud puffs apart and floats home to re-fluff.",
+	},
+	"jock": {
+		"name": "Jawbreaker Jock", "sprite": "jock", "hp": 34, "atk": 6, "coins": [16, 24],
+		"jolly_bonk": 9, "jolly_friend": 15, "patterns": ["bounce", "rings"],
+		"intro": "Jawbreaker Jock flexes. 'Nobody breaks a jawbreaker! Wanna arm wrestle? Wait, I don't have arms.'",
+		"flavor": ["The Jock is doing push-ups. Somehow.", "Jawbreaker Jock: 'Gotta stay HARD, bro.'", "The Jock's headband is VERY sweaty."],
+		"acts": [
+			{"name": "Spot His Workout", "text": "You count his push-ups. '...47! 48!' He feels SO supported.", "chill": 35},
+			{"name": "Talk Sports", "text": "'Did you see the big game?' 'BRO. YES.' Instant friends.", "chill": 30},
+			{"name": "Lick Him", "text": "You lick the Jawbreaker Jock. Why would you do that?", "chill": -20},
+		],
+		"chill_text": "The Jock is relaxed. Cool-down stretches.",
+		"friend_text": "Jawbreaker Jock fist-bumps you. Ow. Very hard fist.",
+		"bonk_text": "The Jock rolls away. 'I'm not crying, I'm just shiny!'",
+	},
+	"cop": {
+		"name": "Candy Cop", "sprite": "cop", "hp": 30, "atk": 6, "coins": [10, 16],
+		"jolly_bonk": 6, "jolly_friend": 10, "patterns": ["homing", "sweep"],
+		"intro": "A Candy Cop blows a whistle! 'FREEZE, Rumble boss! You're under a-REST for pranking!'",
+		"flavor": ["The Candy Cop is writing you a ticket. With frosting.", "The Candy Cop's whistle is a candy whistle. It whistles AND it's tasty.", "'This is a no-pranking zone!'"],
+		"acts": [
+			{"name": "Offer a Donut", "text": "You offer the cop a donut. Classic. The cop can't resist.", "chill": 35},
+			{"name": "Act Innocent", "text": "'Who, me? I'm just a regular citizen!' You whistle. The cop is fooled. Mostly.", "chill": 30},
+			{"name": "Run in Circles", "text": "You run in circles. The cop gets dizzy AND annoyed.", "chill": -15},
+		],
+		"chill_text": "The Candy Cop is looking the other way. Wink.",
+		"friend_text": "The Candy Cop tears up your ticket. 'I didn't see nothin'.'",
+		"bonk_text": "The Candy Cop wobbles back to the station for more sprinkles.",
+	},
+	"hero": {
+		"name": "Captain Gus", "sprite": "gus_teen", "hp": 150, "atk": 9, "coins": [0, 0],
+		"jolly_bonk": 60, "jolly_friend": 90, "patterns": ["rain", "homing", "sweep", "bounce"],
+		"intro": "CAPTAIN GUS: 'I won't let ANYONE ruin Sprinkleton! Not even... YOU!'",
+		"flavor": ["Captain Gus adjusts his cape. It's a towel.", "Gus: 'You were my hero! What HAPPENED to you?!'", "Gus is holding an old lollipop stick for luck."],
+		"acts": [
+			{"name": "Remember the Lollipop", "text": "", "chill": 0},
+			{"name": "Say Sorry", "text": "'I'm sorry, Gus. I just missed the excitement.' Gus lowers his towel-cape.", "chill": 25},
+			{"name": "Offer a Parade", "text": "'What if we made it a PARADE instead? Together?' Gus's eyes sparkle.", "chill": 25},
+			{"name": "Laugh at His Cape", "text": "'Nice towel.' Gus is FURIOUS. 'It's a CAPE!'", "chill": -20},
+		],
+		"chill_text": "Captain Gus is smiling. Like the old days.",
+		"friend_text": "",
+		"bonk_text": "",
+	},
+	"boss": {
+		"name": "General Grumblecane", "sprite": "boss", "hp": 180, "atk": 8, "coins": [0, 0],
+		"jolly_bonk": 80, "jolly_friend": 120, "patterns": ["hooks", "spiral", "stripes", "canerain"],
+		"intro": "GENERAL GRUMBLECANE: 'SO! The new kid finally found me! PREPARE TO BE... HOOKED!'",
+		"flavor": ["Grumblecane's stripes are spinning with rage.", "Grumblecane: 'NOBODY REMEMBERS PEPPERMINT DAY!'", "Grumblecane is grumbling. Grumbly-ly.", "Grumblecane's hat is slightly crooked. He fixes it angrily."],
+		"acts": [],
+		"chill_text": "General Grumblecane... is smiling? Just a little?",
+		"friend_text": "",
+		"bonk_text": "",
+	},
+}
+
+# Which enemies roam on which night.
+func night_pool(night_num: int, highway: bool) -> Array:
+	if highway:
+		return ["donut", "donut", "licorice"]
+	var pool := ["gummy"]
+	if night_num >= 2:
+		pool.append("sour")
+	if night_num >= 3:
+		pool.append("jelly")
+	if night_num >= 4:
+		pool.append("licorice")
+	if night_num >= 5:
+		pool.append("marsh")
+	if night_num >= 6:
+		pool.append("cloud")
+	if night_num >= 7:
+		pool.append("jock")
+	return pool

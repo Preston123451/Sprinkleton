@@ -1,0 +1,97 @@
+# Sprinkleton — the Candy Rumble
+
+A kid-friendly 2D candy-city RPG made in Godot 4.7. You're a kid who got off the bus in the
+wrong town. Every night at 9 PM the **Candy Rumble** starts. Survive, make friends, and find
+out who's behind it.
+
+## Play
+    ./play.sh            (or "Sprinkleton" in your app menu)
+
+## Controls
+| Action | Keys |
+|---|---|
+| Move | Arrows / WASD |
+| Talk / OK | Z, Enter, Space |
+| Back / Run (hold) | X, Shift |
+| Menu | C, Esc |
+| Kart in / out | F |
+| Map | M |
+Gamepads work too.
+
+## How it works
+- A day is 5 real minutes. Night (9 PM–6 AM) is the Candy Rumble, every night.
+- Inside your own house nobody can get you. The Gumdrop Inn works too, for 15 coins.
+- Fights are turn-based: BONK (timing bar), CHAT (fill the Chill bar, then CHILL > Befriend),
+  SNACK, CHILL. On enemy turns, dodge candy with your gumdrop.
+- Befriend vs bonk matters: friends cheer for you later; bonking a lot makes the city nervous
+  (prices +25%, some people won't help you), and changes the ending.
+- Earn coins at the Fizzy Pop (soda job), buy gear, a house, and a go-kart.
+- Kart upgrades all matter: **Gas Tank** to reach the far highway, **Speed Lv 3** to jump the
+  canyon, **Armor** to survive candy cannons and rumblers.
+- Survive a couple of nights, then collect 4 clues, get the gate pass, and face the final boss.
+
+## After the ending: Life Mode
+- You become a citizen and grow up: Kid -> Teen (life day 4) -> Adult (life day 9).
+- **School** (Bubblegum Bay, 7 AM-3 PM): Candy Math, Spelling Bee, Gym Dodgeball. 40 Smarts as a Teen = Diploma.
+- **Jobs:** Fizzy Pop, Mail carrier (Post Office), Candy Factory, Food delivery and Chef (Gumdrop Grill),
+  Taxi driver (Teen+, needs a kart), your own Corner Shop (Adult). Jobs rank up and pay more.
+- **Houses:** 6 homes. You live in your nicest one and the others pay rent every morning.
+- **Rumble Boss:** after a few days, ring the bell in the Peppermint Plant to start YOUR OWN Candy Rumble.
+  Prank the pink buildings at night, dodge Candy Cops, and face Captain Gus. Ring the bell again to stop.
+
+## v0.3: Money, museums & more
+- **Gumdrop Bank** (west side): savings with 1.5% daily interest (safe from Sugar Crashes), a **stock market**
+  with 5 candy companies and daily news, and **Mr. Bigsby's businesses**: Gumball Machines, Bakery, Arcade,
+  Hotel, the Candy Factory, and the Peppermint Theme Park. Businesses pay every morning and can be upgraded.
+  Goal: **1,000,000 coins** (wallet + bank).
+- **Sugar Speedway** (Bubblegum Bay): bet on 6 candy racers with daily odds, then watch the race.
+- **Museums:** Art Museum (8 candy masterpieces), Candy History Museum (dig up fossils with a shovel, donate them,
+  and fill the aquarium by fishing), and the **Candy Rumble Museum** (opens after the Rumble) with a golden
+  statue of YOU, the hero, plus Grumblecane, Captain Gus, the Wall of Friends and more.
+- **Fishing:** get a rod from Finn (after his quest) or Captain Salt; face any water and press Z. 8 fish, sell them.
+- **Pet kitten:** after finding Sprinkles, Grandma Fudge offers you a kitten that follows you everywhere.
+- **Sticker Book** (35 achievements now), **Daily Requests** from Clerk Kandy at City Hall, **hats** at the Bonk
+  Boutique (Menu > Wardrobe), sprinkle-shower weather, a Morning Report, autosave every morning, museum music.
+
+## v0.4: Kart Grand Prix
+Talk to **Marshal Checkers** at the Sugar Speedway to drive in real top-down kart races against the six
+Speedway racers.
+- **3 cups, 3 races each:** Gumdrop Cup (easy), Sprinkle Cup (medium) and Grumble Cup (hard, and after the
+  Rumble a certain candy cane races too). Points after every race; top 3 win coins and a trophy for the
+  Speedway trophy case.
+- **5 tracks:** Gumdrop Loop, Frosting Circuit, Licorice Twist, Chocolate Canyon (sticky puddles) and
+  Peppermint Peak.
+- **Your kart upgrades matter:** Speed is your top speed, Armor keeps you steady when bumped or hit, and every
+  Gas Tank level gives one Sugar Boost per race. No kart yet? Borrow the Rental Rocket.
+- **Items from ? boxes:** Sugar Rush, Jawbreaker (rolls ahead and bonks), Taffy Puddle (drop behind you).
+  Arrow pads give free boosts.
+- **Time Trial** on any track with saved best times and lap records, 3 new stickers, a new Daily Request,
+  and its own race music.
+
+| Race controls | Keys |
+|---|---|
+| Gas / Brake | Up / Down |
+| Steer | Left / Right |
+| Use item | Z |
+| Sugar Boost | X |
+
+## v0.5: Jobs, nature trails & more
+- **Gumdrop Woods** (east of Bubblegum Bay, drive down the bay road): a forest full of winding trails.
+  - **Ranger Station** with Ranger Rosie, plus a **Trail Passport** with 6 stamp posts: Berry Patch, Mushroom Grove,
+    Lollipop Lookout (with a telescope), Soda Falls (make a wish!), Campfire Clearing (roast marshmallows to
+    heal, hear campfire stories) and the Ancient Gumdrop Tree.
+  - Bunnies and squirrels you can pet, birds, berry bushes that regrow daily, fishing at the falls pond,
+    fireflies at night, its own calm music, and a north trail up to the Sugar Flats.
+- **New paths:** a riverside greenway across the whole city and trail signs everywhere.
+- **9 new jobs** (16 in all). Check the **Job Board** in City Hall:
+  Paper Route (Sprinkle Times), Gardener, Dog Walker (Biscuit follows you!), Library Helper (book sorting,
+  makes you smarter), Dentist Helper (brush away Sugar Bugs at the Smile Clinic), Park Ranger (Trail Patrol),
+  Lifeguard (Teen+), Ice Cream Truck (Teen+, needs a kart) and Crystal Miner (Teen+).
+- **Gas lasts about 2.5x longer.**
+- 4 new stickers (35 total), new Daily Requests, new items (Gumberries, Toasty Marshmallows), TV news.
+
+## Developer notes
+- All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
+- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`;
+  `--gpsim` prints a Grand Prix balance sweep).
+  Tests use their own TEST_ONLY save file and never touch the real save.

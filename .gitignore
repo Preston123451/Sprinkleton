@@ -1,0 +1,6 @@
+# Godot
+.godot/
+*.import
+export_presets.cfg
+# Saves never live here, but just in case
+*save*.json

@@ -1,0 +1,477 @@
+extends Node
+## Global game state, input helper, and save/load. Autoloaded as "G".
+
+var SAVE_PATH := "user://sprinkleton_save.json"
+var BACKUP_PATH := "user://sprinkleton_save.bak.json"
+const DAY_START := 6 * 60        # 6:00 AM
+const NIGHT_START := 21 * 60     # 9:00 PM
+const MINUTES_PER_SECOND := 4.8  # 24h in 5 real minutes
+
+# Node references (set by main.gd)
+var main: Node
+var ui: Node
+var world: Node
+var battle: Node
+
+# ---------------- Input ----------------
+const ACTIONS := {
+	"up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S],
+	"left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D],
+	"ok": [KEY_Z, KEY_ENTER, KEY_SPACE, KEY_KP_ENTER],
+	"cancel": [KEY_X, KEY_SHIFT, KEY_BACKSPACE],
+	"menu": [KEY_C, KEY_ESCAPE, KEY_TAB],
+	"car": [KEY_F, KEY_E],
+	"map": [KEY_M],
+}
+const PAD := {
+	"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN],
+	"left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
+	"ok": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B],
+	"menu": [JOY_BUTTON_START], "car": [JOY_BUTTON_Y], "map": [JOY_BUTTON_BACK],
+}
+var inp := {}
+var inject := {}   # used by the automated tester
+
+# ---------------- State ----------------
+var mode := "title"
+var player_name := "Kid"
+var day := 1
+var clock := 8.0 * 60.0
+var nights := 0
+var coins := 30
+var jolly := 0
+var lv := 1
+var hp := 20
+var weapon := "lollipop"
+var armor := "none"
+var items := {}
+var flags := {}
+var clues := {}
+var party: Array = []
+var helpers: Array = []
+var bonks := 0
+var befriends := 0
+var house := ""
+var shifts_today := 0
+var car := {}
+var area := "out"
+var px := 0.0
+var py := 0.0
+var play_time := 0.0
+# ---- life sim (after beating the game)
+var age := 0            # 0 kid, 1 teen, 2 adult
+var life_day := 0
+var smarts := 0
+var jobs := {}          # job id -> xp
+var shop_lv := 0        # 0 = no shop
+var chaos := 0
+var task := {}          # active job route (not saved)
+var ext := {}           # v0.3 extras: bank, stocks, businesses, stickers, museums, pets... (saved)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# automated tests must NEVER touch the player's real save
+	if OS.get_cmdline_user_args().has("--autotest"):
+		SAVE_PATH = "user://TEST_ONLY_save.json"
+		BACKUP_PATH = "user://TEST_ONLY_save.bak.json"
+	for a in ACTIONS:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a, 0.4)
+		for k in ACTIONS[a]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			InputMap.action_add_event(a, ev)
+		for b in PAD[a]:
+			var jb := InputEventJoypadButton.new()
+			jb.button_index = b
+			InputMap.action_add_event(a, jb)
+	var axes := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0],
+		"up": [JOY_AXIS_LEFT_Y, -1.0], "down": [JOY_AXIS_LEFT_Y, 1.0]}
+	for a in axes:
+		var jm := InputEventJoypadMotion.new()
+		jm.axis = axes[a][0]
+		jm.axis_value = axes[a][1]
+		InputMap.action_add_event(a, jm)
+	reset()
+
+
+func poll_input() -> void:
+	for a in ACTIONS:
+		inp[a] = Input.is_action_just_pressed(a) or inject.get(a, false)
+	inject.clear()
+
+
+## Returns true once per press (consumes it).
+func take(a: String) -> bool:
+	if inp.get(a, false):
+		inp[a] = false
+		return true
+	return false
+
+
+func held(a: String) -> bool:
+	return Input.is_action_pressed(a)
+
+
+func clear_input() -> void:
+	for a in ACTIONS:
+		inp[a] = false
+
+
+# ---------------- New game ----------------
+func reset() -> void:
+	player_name = "Kid"
+	day = 1
+	clock = 8.0 * 60.0
+	nights = 0
+	coins = 30
+	jolly = 0
+	lv = 1
+	hp = 20
+	weapon = "lollipop"
+	armor = "none"
+	items = {"gummy_worm": 2}
+	flags = {}
+	clues = {}
+	party = []
+	helpers = []
+	bonks = 0
+	befriends = 0
+	house = ""
+	shifts_today = 0
+	car = {"owned": false, "speed": 1, "armor": 1, "tank": 1, "fuel": 40.0, "hp": 30,
+		"area": "out", "x": 0.0, "y": 0.0, "flip": false}
+	area = "out"
+	px = 0.0
+	py = 0.0
+	play_time = 0.0
+	age = 0
+	life_day = 0
+	smarts = 0
+	jobs = {}
+	shop_lv = 0
+	chaos = 0
+	task = {}
+	ext = {}
+
+
+# ---------------- Stats ----------------
+const LV_TABLE := [0, 15, 40, 80, 130, 200, 290, 400, 530, 680, 850, 1050, 99999]
+const MAX_LV := 12
+
+
+func max_hp() -> int:
+	return 20 + (lv - 1) * 6
+
+
+func atk() -> int:
+	return lv + 1 + int(Data.WEAPONS[weapon]["atk"])
+
+
+func defense() -> int:
+	return int((lv - 1) / 3) + int(Data.ARMORS[armor]["def"])
+
+
+func next_lv_jolly() -> int:
+	return LV_TABLE[lv] if lv < MAX_LV else 0
+
+
+func add_jolly(n: int) -> void:
+	jolly += n
+	while lv < MAX_LV and jolly >= LV_TABLE[lv]:
+		lv += 1
+		hp = max_hp()
+		if ui:
+			ui.toast("JOLLY LEVEL UP!  You're now Lv %d!" % lv, Color("ffe066"))
+		Sfx.play("level")
+
+
+func heal(n: int) -> int:
+	var before := hp
+	hp = min(max_hp(), hp + n)
+	return hp - before
+
+
+func add_item(id: String, n: int = 1) -> void:
+	items[id] = int(items.get(id, 0)) + n
+
+
+func use_item(id: String) -> void:
+	items[id] = int(items.get(id, 0)) - 1
+	if items[id] <= 0:
+		items.erase(id)
+
+
+func has_item(id: String) -> bool:
+	return int(items.get(id, 0)) > 0
+
+
+func flag(f: String) -> bool:
+	return bool(flags.get(f, false))
+
+
+func set_flag(f: String, v = true) -> void:
+	flags[f] = v
+
+
+func clue_count() -> int:
+	var n := 0
+	for c in ["bell", "tracks", "poster", "pete"]:
+		if clues.get(c, false):
+			n += 1
+	return n
+
+
+## The city gets nervous of you if you bonk way more than you befriend.
+func nervous() -> bool:
+	return bonks >= 6 and bonks > befriends * 2
+
+
+func price(base: int) -> int:
+	var p := float(base)
+	if nervous():
+		p *= 1.25
+	return int(round(p))
+
+
+func is_night() -> bool:
+	return clock >= NIGHT_START or clock < DAY_START
+
+
+func clock_text() -> String:
+	var m := int(clock) % 1440
+	var h := int(m / 60)
+	var mm := m % 60
+	var ampm := "AM" if h < 12 else "PM"
+	var h12 := h % 12
+	if h12 == 0:
+		h12 = 12
+	return "%d:%02d %s" % [h12, mm, ampm]
+
+
+# ---------------- Car ----------------
+const CAR_SPEED := [0, 95, 125, 165, 205]
+const CAR_HP := [0, 30, 55, 85, 120]
+const CAR_TANK := [0, 40, 70, 100, 140]
+const UPGRADE_COST := [0, 0, 80, 180, 350]
+
+
+func car_speed() -> float:
+	return float(CAR_SPEED[int(car["speed"])])
+
+
+func car_max_hp() -> int:
+	return CAR_HP[int(car["armor"])]
+
+
+func car_tank() -> int:
+	return CAR_TANK[int(car["tank"])]
+
+
+# ---------------- Save / Load ----------------
+func save_game() -> bool:
+	var d := {
+		"v": 1, "player_name": player_name, "day": day, "clock": clock, "nights": nights,
+		"coins": coins, "jolly": jolly, "lv": lv, "hp": hp, "weapon": weapon, "armor": armor,
+		"items": items, "flags": flags, "clues": clues, "party": party, "helpers": helpers,
+		"bonks": bonks, "befriends": befriends, "house": house, "shifts_today": shifts_today,
+		"car": car, "area": area, "px": px, "py": py, "play_time": play_time,
+		"age": age, "life_day": life_day, "smarts": smarts, "jobs": jobs, "shop_lv": shop_lv, "chaos": chaos,
+		"ext": ext,
+	}
+	# write to a temp file first, then keep the old save as a backup
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(d))
+	f.close()
+	var dir := DirAccess.open("user://")
+	if dir == null:
+		return false
+	if FileAccess.file_exists(SAVE_PATH):
+		dir.copy(SAVE_PATH, BACKUP_PATH)
+	return dir.rename(tmp, SAVE_PATH) == OK
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(BACKUP_PATH)
+
+
+func _read_save(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var d = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return null
+	return d
+
+
+func load_game() -> bool:
+	var d = _read_save(SAVE_PATH)
+	if d == null:
+		d = _read_save(BACKUP_PATH)   # main save broken? use the backup
+	if d == null:
+		return false
+	reset()
+	player_name = str(d.get("player_name", "Kid"))
+	day = int(d.get("day", 1))
+	clock = float(d.get("clock", 480.0))
+	nights = int(d.get("nights", 0))
+	coins = int(d.get("coins", 30))
+	jolly = int(d.get("jolly", 0))
+	lv = int(d.get("lv", 1))
+	hp = int(d.get("hp", 20))
+	weapon = str(d.get("weapon", "lollipop"))
+	armor = str(d.get("armor", "none"))
+	if not Data.WEAPONS.has(weapon):
+		weapon = "lollipop"
+	if not Data.ARMORS.has(armor):
+		armor = "none"
+	items = {}
+	for k in d.get("items", {}):
+		items[k] = int(d["items"][k])
+	flags = d.get("flags", {})
+	clues = d.get("clues", {})
+	party = d.get("party", [])
+	helpers = d.get("helpers", [])
+	bonks = int(d.get("bonks", 0))
+	befriends = int(d.get("befriends", 0))
+	house = str(d.get("house", ""))
+	shifts_today = int(d.get("shifts_today", 0))
+	var c: Dictionary = d.get("car", {})
+	for k in car:
+		if c.has(k):
+			car[k] = c[k]
+	for k in ["speed", "armor", "tank", "hp"]:
+		car[k] = int(car[k])
+	car["fuel"] = float(car["fuel"])
+	car["x"] = float(car["x"])
+	car["y"] = float(car["y"])
+	area = str(d.get("area", "out"))
+	px = float(d.get("px", 0.0))
+	py = float(d.get("py", 0.0))
+	play_time = float(d.get("play_time", 0.0))
+	age = int(d.get("age", 0))
+	life_day = int(d.get("life_day", 0))
+	smarts = int(d.get("smarts", 0))
+	jobs = {}
+	for k in d.get("jobs", {}):
+		jobs[k] = int(d["jobs"][k])
+	shop_lv = int(d.get("shop_lv", 0))
+	chaos = int(d.get("chaos", 0))
+	ext = d.get("ext", {})
+	return true
+
+
+## Only the automated tests delete saves, and only their own test file.
+func delete_save() -> void:
+	if not SAVE_PATH.contains("TEST_ONLY"):
+		return
+	for p in [SAVE_PATH, BACKUP_PATH]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+
+
+# ---------------- Life sim helpers ----------------
+func life_mode() -> bool:
+	return flag("life_mode")
+
+
+func age_name() -> String:
+	return ["Kid", "Teen", "Adult"][clampi(age, 0, 2)]
+
+
+func player_look() -> String:
+	return ["player", "player_teen", "player_adult"][clampi(age, 0, 2)]
+
+
+## Job rank 0..5 from experience.
+func job_rank(id: String) -> int:
+	var xp := int(jobs.get(id, 0))
+	var r := 0
+	for need in [3, 8, 15, 25, 40]:
+		if xp >= need:
+			r += 1
+	return r
+
+
+func job_pay(id: String, base: int) -> int:
+	return int(round(base * (1.0 + 0.15 * job_rank(id))))
+
+
+func add_job_xp(id: String) -> void:
+	var before := job_rank(id)
+	jobs[id] = int(jobs.get(id, 0)) + 1
+	if job_rank(id) > before and ui:
+		ui.toast("PROMOTION! Your %s rank is now %d. You earn more now!" % [id.capitalize(), job_rank(id)], Color("8ef04a"))
+		Sfx.play("level")
+
+
+func grade_letter(score: int, out_of: int) -> String:
+	var f: float = float(score) / maxi(1, out_of)
+	if f >= 0.9: return "A"
+	if f >= 0.75: return "B"
+	if f >= 0.55: return "C"
+	if f >= 0.35: return "D"
+	return "F"
+
+
+func rumble_active() -> bool:
+	if not is_night():
+		return false
+	if flag("villain"):
+		return true
+	return not flag("rumble_over")
+
+
+# ---------------- ext helpers (JSON turns ints into floats, so always cast) ----------------
+func xget(key: String, default = 0):
+	return ext.get(key, default)
+
+
+func xset(key: String, v) -> void:
+	ext[key] = v
+
+
+func xdict(key: String) -> Dictionary:
+	if not ext.has(key) or typeof(ext[key]) != TYPE_DICTIONARY:
+		ext[key] = {}
+	return ext[key]
+
+
+func xint(key: String) -> int:
+	return int(ext.get(key, 0))
+
+
+## Count things the player does (lifetime + today) for daily requests and stats.
+func bump(key: String, n: int = 1) -> void:
+	var st := xdict("stats")
+	st[key] = int(st.get(key, 0)) + n
+	var dl := xdict("daily")
+	if int(dl.get("day", -1)) != day:
+		dl.clear()
+		dl["day"] = day
+	dl[key] = int(dl.get(key, 0)) + n
+
+
+func today_count(key: String) -> int:
+	var dl := xdict("daily")
+	if int(dl.get("day", -1)) != day:
+		return 0
+	return int(dl.get(key, 0))
+
+
+## Short money text for titles/HUD: 950, 12.3k, 4.56M
+func fmt(n: int) -> String:
+	var a := absi(n)
+	var sgn := "-" if n < 0 else ""
+	if a < 10000:
+		return sgn + str(a)
+	if a < 1000000:
+		return sgn + ("%.1fk" % (a / 1000.0))
+	return sgn + ("%.2fM" % (a / 1000000.0))

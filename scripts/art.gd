@@ -1,0 +1,1075 @@
+extends Node
+## All pixel art is generated here at startup: bitmap font, sprites, tiles.
+
+const GW := 5
+const GH := 8
+const ADV := 6
+
+var font_tex: ImageTexture
+var glyph_index := {}
+var tex := {}          # sprite name -> ImageTexture
+var tiles := {}        # tile id -> ImageTexture (or Array of frames)
+
+# ------------------------------------------------------------------ FONT
+const FONT := {
+	" ": ".....|.....|.....|.....|.....|.....|.....|.....",
+	"A": ".###.|#...#|#...#|#####|#...#|#...#|#...#|.....",
+	"B": "####.|#...#|#...#|####.|#...#|#...#|####.|.....",
+	"C": ".###.|#...#|#....|#....|#....|#...#|.###.|.....",
+	"D": "####.|#...#|#...#|#...#|#...#|#...#|####.|.....",
+	"E": "#####|#....|#....|####.|#....|#....|#####|.....",
+	"F": "#####|#....|#....|####.|#....|#....|#....|.....",
+	"G": ".###.|#...#|#....|#.###|#...#|#...#|.####|.....",
+	"H": "#...#|#...#|#...#|#####|#...#|#...#|#...#|.....",
+	"I": ".###.|..#..|..#..|..#..|..#..|..#..|.###.|.....",
+	"J": "..###|...#.|...#.|...#.|...#.|#..#.|.##..|.....",
+	"K": "#...#|#..#.|#.#..|##...|#.#..|#..#.|#...#|.....",
+	"L": "#....|#....|#....|#....|#....|#....|#####|.....",
+	"M": "#...#|##.##|#.#.#|#.#.#|#...#|#...#|#...#|.....",
+	"N": "#...#|##..#|#.#.#|#..##|#...#|#...#|#...#|.....",
+	"O": ".###.|#...#|#...#|#...#|#...#|#...#|.###.|.....",
+	"P": "####.|#...#|#...#|####.|#....|#....|#....|.....",
+	"Q": ".###.|#...#|#...#|#...#|#.#.#|#..#.|.##.#|.....",
+	"R": "####.|#...#|#...#|####.|#.#..|#..#.|#...#|.....",
+	"S": ".###.|#...#|#....|.###.|....#|#...#|.###.|.....",
+	"T": "#####|..#..|..#..|..#..|..#..|..#..|..#..|.....",
+	"U": "#...#|#...#|#...#|#...#|#...#|#...#|.###.|.....",
+	"V": "#...#|#...#|#...#|#...#|#...#|.#.#.|..#..|.....",
+	"W": "#...#|#...#|#...#|#.#.#|#.#.#|#.#.#|.#.#.|.....",
+	"X": "#...#|#...#|.#.#.|..#..|.#.#.|#...#|#...#|.....",
+	"Y": "#...#|#...#|.#.#.|..#..|..#..|..#..|..#..|.....",
+	"Z": "#####|....#|...#.|..#..|.#...|#....|#####|.....",
+	"a": ".....|.....|.###.|....#|.####|#...#|.####|.....",
+	"b": "#....|#....|####.|#...#|#...#|#...#|####.|.....",
+	"c": ".....|.....|.###.|#....|#....|#...#|.###.|.....",
+	"d": "....#|....#|.####|#...#|#...#|#...#|.####|.....",
+	"e": ".....|.....|.###.|#...#|#####|#....|.###.|.....",
+	"f": "..##.|.#..#|.#...|###..|.#...|.#...|.#...|.....",
+	"g": ".....|.....|.####|#...#|#...#|.####|....#|.###.",
+	"h": "#....|#....|#.##.|##..#|#...#|#...#|#...#|.....",
+	"i": "..#..|.....|.##..|..#..|..#..|..#..|.###.|.....",
+	"j": "...#.|.....|..##.|...#.|...#.|...#.|#..#.|.##..",
+	"k": "#....|#....|#..#.|#.#..|##...|#.#..|#..#.|.....",
+	"l": ".##..|..#..|..#..|..#..|..#..|..#..|.###.|.....",
+	"m": ".....|.....|##.#.|#.#.#|#.#.#|#.#.#|#.#.#|.....",
+	"n": ".....|.....|#.##.|##..#|#...#|#...#|#...#|.....",
+	"o": ".....|.....|.###.|#...#|#...#|#...#|.###.|.....",
+	"p": ".....|.....|####.|#...#|#...#|####.|#....|#....",
+	"q": ".....|.....|.####|#...#|#...#|.####|....#|....#",
+	"r": ".....|.....|#.##.|##..#|#....|#....|#....|.....",
+	"s": ".....|.....|.###.|#....|.###.|....#|####.|.....",
+	"t": ".#...|.#...|###..|.#...|.#...|.#..#|..##.|.....",
+	"u": ".....|.....|#...#|#...#|#...#|#..##|.##.#|.....",
+	"v": ".....|.....|#...#|#...#|#...#|.#.#.|..#..|.....",
+	"w": ".....|.....|#...#|#...#|#.#.#|#.#.#|.#.#.|.....",
+	"x": ".....|.....|#...#|.#.#.|..#..|.#.#.|#...#|.....",
+	"y": ".....|.....|#...#|#...#|#...#|.####|....#|.###.",
+	"z": ".....|.....|#####|...#.|..#..|.#...|#####|.....",
+	"0": ".###.|#...#|#..##|#.#.#|##..#|#...#|.###.|.....",
+	"1": "..#..|.##..|..#..|..#..|..#..|..#..|.###.|.....",
+	"2": ".###.|#...#|....#|...#.|..#..|.#...|#####|.....",
+	"3": "#####|...#.|..#..|...#.|....#|#...#|.###.|.....",
+	"4": "...#.|..##.|.#.#.|#..#.|#####|...#.|...#.|.....",
+	"5": "#####|#....|####.|....#|....#|#...#|.###.|.....",
+	"6": "..##.|.#...|#....|####.|#...#|#...#|.###.|.....",
+	"7": "#####|....#|...#.|..#..|.#...|.#...|.#...|.....",
+	"8": ".###.|#...#|#...#|.###.|#...#|#...#|.###.|.....",
+	"9": ".###.|#...#|#...#|.####|....#|...#.|.##..|.....",
+	"!": "..#..|..#..|..#..|..#..|..#..|.....|..#..|.....",
+	"?": ".###.|#...#|....#|...#.|..#..|.....|..#..|.....",
+	".": ".....|.....|.....|.....|.....|.....|..#..|.....",
+	",": ".....|.....|.....|.....|.....|..#..|..#..|.#...",
+	"'": "..#..|..#..|.#...|.....|.....|.....|.....|.....",
+	"\"": ".#.#.|.#.#.|.....|.....|.....|.....|.....|.....",
+	":": ".....|..#..|..#..|.....|..#..|..#..|.....|.....",
+	";": ".....|..#..|..#..|.....|..#..|..#..|.#...|.....",
+	"-": ".....|.....|.....|.###.|.....|.....|.....|.....",
+	"+": ".....|..#..|..#..|#####|..#..|..#..|.....|.....",
+	"=": ".....|.....|#####|.....|#####|.....|.....|.....",
+	"(": "...#.|..#..|.#...|.#...|.#...|..#..|...#.|.....",
+	")": ".#...|..#..|...#.|...#.|...#.|..#..|.#...|.....",
+	"/": "....#|....#|...#.|..#..|.#...|#....|#....|.....",
+	"*": ".....|..#..|#.#.#|.###.|#.#.#|..#..|.....|.....",
+	"%": "##..#|##.#.|...#.|..#..|.#...|.#.##|#..##|.....",
+	"&": ".##..|#..#.|#.#..|.#...|#.#.#|#..#.|.##.#|.....",
+	"#": ".#.#.|.#.#.|#####|.#.#.|#####|.#.#.|.#.#.|.....",
+	"$": "..#..|.####|#.#..|.###.|..#.#|####.|..#..|.....",
+	"<": "...#.|..#..|.#...|#....|.#...|..#..|...#.|.....",
+	">": ".#...|..#..|...#.|....#|...#.|..#..|.#...|.....",
+	"[": ".###.|.#...|.#...|.#...|.#...|.#...|.###.|.....",
+	"]": ".###.|...#.|...#.|...#.|...#.|...#.|.###.|.....",
+	"_": ".....|.....|.....|.....|.....|.....|#####|.....",
+	"~": ".....|.....|.#...|#.#.#|...#.|.....|.....|.....",
+	"@": ".###.|#...#|#.###|#.#.#|#.###|#....|.###.|.....",
+	"^": "..#..|.#.#.|#...#|.....|.....|.....|.....|.....",
+	"♥": ".....|.#.#.|#####|#####|.###.|..#..|.....|.....",
+	"★": "..#..|..#..|#####|.###.|.###.|.#.#.|.....|.....",
+	"►": ".#...|.##..|.###.|.####|.###.|.##..|.#...|.....",
+	"©": "..#..|.###.|#.#..|#.#..|#.#..|.###.|..#..|.....",
+}
+
+# ------------------------------------------------------------------ SPRITES
+# Half sprites (8 wide) are mirrored to 16 wide.
+const PERSON := [
+	"........", "......kk", "....kkhh", "...khhhh", "...khhss", "...ksess", "...ksbss", "....kssm",
+	"...kcccc", "..kccccc", "..kscccc", "...kcccc", "...kpppp", "...kpppk", "...kppk.", "...kkkk.",
+]
+const GUMMY := [
+	"........", "..kk....", ".kggk...", ".kgggkkk", "..kggggg", ".kgwgggg", ".kggeggg", ".kgggggg",
+	".kgbgggk", "..kggggg", "kggkgggg", "kggkgggg", ".kkggggg", "..kggggg", "..kgggk.", "..kkkkk.",
+]
+const SOUR := [
+	"........", "....kkkk", "...kgygg", "..kgggyg", "..kgyggg", "..kggegg", "..kggggg", "..kggykk",
+	"...kgggg", "..kkgygg", "..kggggg", ".kggkggg", ".kk.kggg", "....kggg", "....kgk.", "....kkk.",
+]
+const JELLY := [
+	"........", "........", ".....kkk", "....kggg", "...kgwgg", "..kggggg", "..kkkkkk", "..kkwkkk",
+	"..kggggg", "..kggggk", "..kggggg", "...kgggg", "...kgggg", "....kggg", "....kk..", "........",
+]
+const LICORICE := [
+	"....kkkk", "...kgGgg", "...kggGg", "...kgGgg", "...kgegg", "...kggGg", "...kggkk", "...kGggg",
+	".kgkgGgg", ".kgkggGg", "...kgGgg", "...kggGg", "...kgGgg", "...kggGg", "...kgk..", "...kkk..",
+]
+const MARSH := [
+	"........", "..kkkkkk", ".kgggggg", "kggggggg", "kggggggg", "kgggeggg", "kggbgggg", "kggggggk",
+	"kggggggg", "kggggggg", "kGgggggg", "kGGggggg", ".kGGGGGG", "..kkkkkk", "..kgk...", "..kkk...",
+]
+const DONUT := [
+	"........", "........", "........", "....kkkk", "..kkgggg", ".kgyggcg", "kggggygg", "kgcggk..",
+	"kggegk..", "kGgggk..", "kGGgggkk", ".kGGGGgg", "..kkGGGG", "....kkkk", "........", "........",
+]
+const GUMBALL := [
+	"........", ".....kkk", "...kkggg", "..kgwggg", ".kgwgggg", ".kgggegg", ".kgggggg", ".kgbgggk",
+	"..kggggg", "...kkggg", "....kkkk", "....kccc", "...ksccc", "....kccc", "....kpk.", "....kkk.",
+]
+const TAFFY := [
+	"...kk...", "..kwwk..", "...kwkkk", "...kgggg", "..kggggg", "..kggegg", "..kbgggg", "..kggggk",
+	"...kgggg", "kggkgggg", "kgk.kggg", "....kggg", "....kggg", "...kgggg", "...kgk..", "...kkk..",
+]
+const CHOCO := [
+	"......kr", "......kr", "....kGGG", "...kGGGG", "...kGkkk", "...kGkwk", "...kGGGG", "....kkgg",
+	"..kGGggg", "..kGgggg", ".kgkgggg", ".kGkgggg", "...kgggg", "...kgggk", "...kGGk.", "...kkkk.",
+]
+const FIZZ := [
+	"......ky", ".......k", "....kkkk", "...kGGGG", "...kgggg", "...kgegg", "...kgggg", "...kwwww",
+	"...kwwgw", "..kkgggg", "..k.kggg", "...kgggg", "...kGGGG", "....kkkk", "....kGk.", "....kkk.",
+]
+const MAYOR := [
+	"....kkkk", "....kHHH", "....kHHH", "....kHHH", "..kkkrrr", "...kgggg", "..kggegg", "..kggggg",
+	"..kgbggk", "..kggggg", ".kgggrgg", "kggkgggg", "kgk.kggg", "...kgggg", "...kggk.", "...kkkk.",
+]
+const KITTEN := [
+	"........", "........", "........", "........", "........", "...k....", "..kgk...", "..kggkkk",
+	"..kgeggg", "..kggggk", "...kgggg", "..kggggg", "..kggggg", "..kgkgkk", "..kk.kk.", "........",
+]
+const CLOUD := [
+	"........", "........", ".....kkk", "...kkggg", "..kggggg", ".kgggggg", "kgggeggg", "kggggggg",
+	"kgbggggk", ".kgggggg", "..kkgggg", "....kkkk", "........", "....kgk.", "....kkk.", "........",
+]
+const JOCK := [
+	"........", ".....kkk", "...kkggg", "..kgGGGG", ".krrrrrr", ".kgGyyyy", "kgGyeyyy", "kgGyyyyy",
+	"kgGyyyyk", ".kgGGGGG", "..kggggg", "...kkggg", "....kkkk", "....kgk.", "....kkk.", "........",
+]
+const COP_CAP := ["........", ".....kkk", "...kkHHH", "..kHHHyH", "..kkkkkk"]
+
+const BOSS := [
+	"....kkkkkkk.....",
+	"...kHHHHHHHk....",
+	"...kHHHyHHHk....",
+	"..kkkkkkkkkkk...",
+	"...kwwrrwwrrkk..",
+	"..kwwrrwwrrwwrk.",
+	"..krrwwrrwwrrwwk",
+	"..kwwrrwwkkkkrrk",
+	"..krrwwrrk..kwwk",
+	"..kBBwwBBk..krrk",
+	"..kwBwwBwk...kk.",
+	"..kwewwewk......",
+	"..kwwwwwwk......",
+	"..kwkkkkwk......",
+	"..kwwwwwwk......",
+	"..kwwrrwwk......",
+	".kkrrwwrrkk.....",
+	"krkwwrrwwkrk....",
+	"kk.krrwwrk.kk...",
+	"...kwwrrwk......",
+	"...krrwwrk......",
+	"...kwwrrwk......",
+	"...kkrrwkk......",
+	"....kkkk........",
+]
+
+const CAR := [
+	"................",
+	"................",
+	"................",
+	"................",
+	"......kkk.......",
+	".....khhhk......",
+	".....kssek......",
+	"..kkkkkkkkkkk...",
+	".kgggggggwwgk...",
+	"kgggggggggggggk.",
+	"kgGGgggggggGGgkk",
+	"kgkkkgggggkkkggk",
+	".kkdkkkkkkkdkkk.",
+	"..kkk.....kkk...",
+	"................",
+	"................",
+]
+
+const BASE_PAL := {
+	"k": "1d1424", "w": "fffaf0", "e": "1d1424", "b": "ff8fb0", "m": "8a3048",
+	"y": "ffe066", "c": "7fd8ff", "d": "6b6b7a", "B": "1d1424", "H": "3b2f6b", "r": "e8364f",
+}
+
+const PERSON_LOOKS := {
+	"player": {"s": "ffd2a6", "h": "5a3420", "c": "ff7a59", "p": "3d5aa8"},
+	"gus": {"s": "f5c08f", "h": "e8b04a", "c": "8fd16a", "p": "6b4a8a"},
+	"grandma": {"s": "ffd9c0", "h": "e8e8f0", "c": "b36bc2", "p": "7a4a9a"},
+	"finn": {"s": "e0a878", "h": "3a3a48", "c": "ffd34d", "p": "2f5c8a"},
+	"jogger": {"s": "c88a5c", "h": "1d1424", "c": "4dd9c0", "p": "e85d75"},
+	"bit": {"s": "ffd2a6", "h": "7a4ad9", "c": "3a3a48", "p": "2a2a38"},
+	"pages": {"s": "e8b890", "h": "b0503a", "c": "4a7a5a", "p": "3a4a3a"},
+	"betty": {"s": "f5c08f", "h": "ff5fa2", "c": "ffb0d0", "p": "8a3a6a"},
+	"barry": {"s": "ffd2a6", "h": "7fd8ff", "c": "ffffff", "p": "2a2a48"},
+	"nana": {"s": "ffd9c0", "h": "c0c0d0", "c": "e88a4a", "p": "8a5a3a"},
+	"toffee": {"s": "e0a878", "h": "8a5a2a", "c": "c8954a", "p": "5a3a1a"},
+	"gina": {"s": "b8805a", "h": "2a1a1a", "c": "5a7ab8", "p": "3a4a6a"},
+	"chip": {"s": "ffd2a6", "h": "e8364f", "c": "66cc66", "p": "4a4a5a"},
+	"mae": {"s": "f0c8a0", "h": "4dd9a0", "c": "ffffff", "p": "4dd9a0"},
+	"kid1": {"s": "c88a5c", "h": "1d1424", "c": "ffd34d", "p": "3d5aa8"},
+	"kid2": {"s": "ffd2a6", "h": "ff9a3a", "c": "b36bc2", "p": "2a2a48"},
+	"lady": {"s": "e8b890", "h": "5a2a5a", "c": "4dd9c0", "p": "2a5a6a"},
+	"player_teen": {"s": "ffd2a6", "h": "5a3420", "c": "4a8aff", "p": "2a2a48", "H": "ff5fa2"},
+	"player_adult": {"s": "ffd2a6", "h": "5a3420", "c": "3a3a58", "p": "2a2a38"},
+	"chef": {"s": "f0c8a0", "h": "ffffff", "c": "ffffff", "p": "3a3a48"},
+	"post": {"s": "c88a5c", "h": "2a2a2a", "c": "3a5aa8", "p": "2a3a6a"},
+	"foreman": {"s": "e0a878", "h": "ffd030", "c": "ff8f6a", "p": "3a4a6a"},
+	"dispatch": {"s": "ffd2a6", "h": "e85d75", "c": "ffd030", "p": "2a2a38"},
+	"principal": {"s": "e8b890", "h": "a0a0b0", "c": "6b4a8a", "p": "3a3a48"},
+	"shopkeep": {"s": "c88a5c", "h": "4a2a1a", "c": "8ef04a", "p": "3a3a48"},
+	"gus_teen": {"s": "f5c08f", "h": "e8b04a", "c": "4a8aff", "p": "ffd030", "H": "e8364f"},
+	"kid3": {"s": "e0a878", "h": "1d1424", "c": "ff8f6a", "p": "4a4a5a"},
+	"banker": {"s": "e8b890", "h": "2a1a1a", "c": "ffd030", "p": "3a3a48"},
+	"broker": {"s": "c88a5c", "h": "c0c0d0", "c": "3a3a58", "p": "2a2a38"},
+	"bookie": {"s": "ffd2a6", "h": "ff8f6a", "c": "e8364f", "p": "fffaf0"},
+	"marshal": {"s": "f5c08f", "h": "1d1424", "c": "fffaf0", "p": "1d1424"},
+	"gardener": {"s": "e0a878", "h": "e8e8f0", "c": "8ef04a", "p": "7a5a3a"},
+	"lifeguard": {"s": "c88a5c", "h": "ffd030", "c": "e8364f", "p": "e8364f"},
+	"freezy": {"s": "ffd2a6", "h": "fffaf0", "c": "7fd8ff", "p": "fffaf0"},
+	"miner": {"s": "e0a878", "h": "ffd030", "c": "8a5a3a", "p": "4a4a5a"},
+	"ranger": {"s": "c88a5c", "h": "7a4a2a", "c": "4a8a4a", "p": "8a6a3a"},
+	"hiker": {"s": "f5c08f", "h": "c8954a", "c": "ff8f6a", "p": "4a6a8a"},
+	"doc": {"s": "e0a878", "h": "e8e8f0", "c": "c8954a", "p": "5a3a1a"},
+	"dude": {"s": "a8704a", "h": "2a2a2a", "c": "e85d75", "p": "3a3a48"},
+}
+
+const CREATURE_LOOKS := {
+	"gummy": [GUMMY, {"g": "ff4f6d", "G": "b02a48"}],
+	"gummy_green": [GUMMY, {"g": "6ee06e", "G": "2f9a4a"}],
+	"officer": [GUMMY, {"g": "ffb030", "G": "c07010"}],
+	"sour": [SOUR, {"g": "8ef04a", "y": "fffff0"}],
+	"pete": [SOUR, {"g": "ffd84a", "y": "fffff0"}],
+	"jelly": [JELLY, {"g": "a050e8"}],
+	"licorice": [LICORICE, {"g": "d8283c", "G": "8a1020"}],
+	"marsh": [MARSH, {"g": "fff4f8", "G": "f0c8d8"}],
+	"donut": [DONUT, {"g": "ff8fc8", "G": "d8a060"}],
+	"pip": [GUMBALL, {"g": "4aa8ff", "c": "ffe066", "p": "3a3a48", "s": "ffd2a6"}],
+	"taffy": [TAFFY, {"g": "ff9ad0"}],
+	"choco": [CHOCO, {"g": "8a5030", "G": "b8b8c8"}],
+	"fizz": [FIZZ, {"g": "e8364f", "G": "c8c8d8"}],
+	"mayor": [MAYOR, {"g": "fff4f8"}],
+	"kitten": [KITTEN, {"g": "ffa040"}],
+	"cop": [GUMMY, {"g": "4a8aff", "G": "2a5aa8"}],
+	"cloud": [CLOUD, {"g": "ffc8ec"}],
+	"jock": [JOCK, {"g": "4aa8ff", "G": "ff5fa2", "y": "ffe066"}],
+}
+
+
+func _ready() -> void:
+	_build_font()
+	_build_sprites()
+	_build_tiles()
+
+
+# ------------------------------------------------------------------ builders
+func _build_font() -> void:
+	var keys := FONT.keys()
+	var img := Image.create_empty(keys.size() * GW, GH, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for i in keys.size():
+		var ch: String = keys[i]
+		glyph_index[ch] = i
+		var rows: PackedStringArray = FONT[ch].split("|")
+		for y in rows.size():
+			var row: String = rows[y]
+			for x in min(GW, row.length()):
+				if row[x] == "#":
+					img.set_pixel(i * GW + x, y, Color.WHITE)
+	font_tex = ImageTexture.create_from_image(img)
+
+
+func _hex(c: String) -> Color:
+	return Color("#" + c)
+
+
+func mirror(half: Array) -> Array:
+	var out := []
+	for r in half:
+		out.append(r + (r as String).reverse())
+	return out
+
+
+func make_tex(rows: Array, pal: Dictionary) -> ImageTexture:
+	var h := rows.size()
+	var w := 0
+	for r in rows:
+		w = max(w, (r as String).length())
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in h:
+		var row: String = rows[y]
+		for x in row.length():
+			var ch := row[x]
+			if ch == ".":
+				continue
+			var col = pal.get(ch, BASE_PAL.get(ch, null))
+			if col == null:
+				continue
+			img.set_pixel(x, y, _hex(col) if col is String else col)
+	return ImageTexture.create_from_image(img)
+
+
+func _person_rows(dir: String, frame: int, look_mod: String = "") -> Array:
+	var rows := mirror(PERSON)
+	if dir == "up":
+		rows[4] = "...khhhhhhhhk..."
+		rows[5] = "...khhhhhhhhk..."
+		rows[6] = "...khhhhhhhhk..."
+		rows[7] = "....khhhhhhk...."
+	elif dir == "side":
+		rows[4] = "...khhhhhsssk..."
+		rows[5] = "...khhsssssek..."
+		rows[6] = "...khhssssbsk..."
+		rows[7] = "....kssssssk...."
+		rows[9] = "...kccccccck...."
+		rows[10] = "...kccccscck...."
+	if look_mod == "cap" and dir != "up":
+		rows[1] = "....kkkkkkkk...."
+		rows[2] = "...kHHHHHHHHk..."
+		rows[3] = "..kkkkkkkkkkkk.." if dir == "down" else "...kkkkkkkkkkkkk"
+	elif look_mod == "cap":
+		rows[1] = "....kkkkkkkk...."
+		rows[2] = "...kHHHHHHHHk..."
+		rows[3] = "...kHHHHHHHHk..."
+	if look_mod == "tie" and dir == "down":
+		rows[8] = "...kccwwwwcck..."
+		rows[9] = "..kccccrrcccck.."
+		rows[10] = "..ksccrrrrccsk.."
+		rows[11] = "...kccrrrrcck..."
+	if frame == 1:
+		rows[13] = "...kpppkkpppk..."
+		rows[14] = "...kppk..kkkk..."
+		rows[15] = "...kkkk........."
+	elif frame == 2:
+		rows[13] = "...kpppkkpppk..."
+		rows[14] = "...kkkk..kppk..."
+		rows[15] = ".........kkkk..."
+	return rows
+
+
+func _build_sprites() -> void:
+	for look in PERSON_LOOKS:
+		var pal: Dictionary = PERSON_LOOKS[look]
+		for dir in ["down", "up", "side"]:
+			for f in 3:
+				var mod := ""
+				if look in ["player_teen", "gus_teen"]:
+					mod = "cap"
+				elif look in ["player_adult"]:
+					mod = "tie"
+				tex["%s_%s_%d" % [look, dir, f]] = make_tex(_person_rows(dir, f, mod), pal)
+		tex[look] = tex["%s_down_0" % look]
+	for look in CREATURE_LOOKS:
+		var rows: Array = mirror(CREATURE_LOOKS[look][0])
+		if look == "officer" or look == "cop":
+			for i in COP_CAP.size():
+				rows[i] = (COP_CAP[i] as String) + (COP_CAP[i] as String).reverse()
+		tex[look] = make_tex(rows, CREATURE_LOOKS[look][1])
+	tex["boss"] = make_tex(BOSS, {"H": "2f4a3a"})
+	var car_cols := ["", "e8364f", "ff9a2a", "4a8aff", "ffd030"]
+	for a in range(1, 5):
+		tex["car_%d" % a] = make_tex(CAR, {"g": car_cols[a], "G": "5a2a3a", "s": "ffd2a6", "h": "5a3420"})
+	# battle soul: a tiny gumdrop
+	tex["soul"] = make_tex([
+		"..kk..", ".kyyk.", "kywyyk", "kyyyyk", "kyyyyk", ".kkkk.",
+	], {"y": "ff5fa2"})
+	tex["soul_hurt"] = make_tex([
+		"..kk..", ".kwwk.", "kwwwwk", "kwwwwk", "kwwwwk", ".kkkk.",
+	], {})
+	# misc small objects
+	tex["wallet"] = make_tex(["........", "........", "..kkkk..", ".kyyyyk.", ".kycyyk.", ".kyyyyk.", "..kkkk..", "........"],
+		{"y": "8a5a2a", "c": "ffe066"})
+	tex["golden"] = make_tex(["........", "...y....", "..yyy.y.", ".y.y..yy", "..y.yy..", ".yy..y..", "...y.yyy", "........"], {"y": "ffd030"})
+	var tcols := ["", "ffd030", "d8dce8", "d08a4a"]
+	for tp in range(1, 4):
+		tex["trophy_%d" % tp] = make_tex(["........", ".kyyyyk.", "kyywyyyk", ".kyyyyk.", "..kyyk..", "...kk...", "..kyyk..", ".kkkkkk."], {"y": tcols[tp]})
+	tex["lunchbox"] = make_tex(["........", "...kk...", "..k..k..", ".kkkkkk.", ".krrrrk.", ".kryyrk.", ".krrrrk.", ".kkkkkk."], {"y": "ffe066"})
+	tex["dig"] = make_tex(["........", "..w..w..", "...ww...", ".wwddww.", "..dddd..", ".dddddd.", "..d..d..", "........"], {"d": "8a5a2a"})
+	tex["dino"] = make_tex([
+		"................................",
+		"...................kkkkkk.......",
+		"..................kwwwwwwk......",
+		".................kwwkwwwwwk.....",
+		".................kwwwwwwwwk.....",
+		"..................kwwkkwwk......",
+		"..................kwk..kk.......",
+		".................kwwk...........",
+		"...............kkwwk............",
+		"..kkk.........kwwwwk............",
+		"..kwwk.......kwkwkwk............",
+		"...kwwk.....kwwwwwwwk...........",
+		"....kwwkkkkkwkwkwkwwk...........",
+		".....kwwwwwwwwwwwwwk............",
+		"......kwkwkwkwkwkwk.............",
+		".......kwwwwwwwwwk..............",
+		"........kwk...kwk...............",
+		"........kwk...kwk...............",
+		".......kwwk..kwwk...............",
+		".......kkkk..kkkk...............",
+	], {"w": "f4ecd8"})
+	var fcols := ["ff5f7a", "ff9ad0", "4aa8ff", "d8283c", "ffe066", "f4ecd8"]
+	for i in 6:
+		tex["fossil_%d" % i] = make_tex(["........", "..kkkk..", ".kffffk.", "kffwffk.", "kfffffk.", ".kffffk.", "..kkkk..", "........"], {"f": fcols[i]})
+	tex["hat_party"] = make_tex(["....y...", "...rrr..", "...ryr..", "..rrrrr.", "..ryrrr.", ".rrrryrr", "kkkkkkkk"], {"y": "ffe066", "r": "ff5fa2"})
+	tex["hat_propeller"] = make_tex(["..yyyy..", "....k...", "...rrb..", "..rrrbb.", ".rrrrbbb", "kkkkkkkk"], {"y": "ffe066", "r": "e8364f", "b": "4aa8ff"})
+	tex["hat_chef"] = make_tex([".wwwwww.", "wwwwwwww", "wwwwwwww", ".wwwwww.", ".wwwwww.", ".kkkkkk."], {})
+	tex["hat_top"] = make_tex(["..kkkk..", "..kHHk..", "..kHHk..", "..krrk..", "kkkkkkkk"], {})
+	tex["hat_crown"] = make_tex(["y..y..y.", "yy.yy.yy", "yyyyyyyy", "yryybyyy", "yyyyyyyy"], {"y": "ffd030", "b": "4aa8ff"})
+	tex["gumball_machine"] = make_tex([
+		"................", ".....kkkkkk.....", "....kwwwwwwk....", "...kwryybgrwk...", "...kwgbryybwk...", "...kwybgrryk....",
+		"....kwwwwwwk....", ".....kkkkkk.....", "......krrk......", ".....krrrrk.....", ".....krkkrk.....", ".....krrrrk.....",
+		".....krrrrk.....", "....kkkkkkkk....", "................", "................"], {"g": "8ef04a", "b": "4aa8ff"})
+	tex["sparkle"] = make_tex([".....", "..w..", ".www.", "..w..", "....."], {})
+
+
+# ------------------------------------------------------------------ TILES
+var rng := RandomNumberGenerator.new()
+
+
+func _img() -> Image:
+	var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	return img
+
+
+func _noise(img: Image, base: Color, var_cols: Array, chance: float) -> void:
+	for y in 16:
+		for x in 16:
+			var c := base
+			if rng.randf() < chance:
+				c = var_cols[rng.randi() % var_cols.size()]
+			img.set_pixel(x, y, c)
+
+
+func _rect(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
+	for yy in range(y, y + h):
+		for xx in range(x, x + w):
+			if xx >= 0 and yy >= 0 and xx < img.get_width() and yy < img.get_height():
+				img.set_pixel(xx, yy, c)
+
+
+func _t(img: Image) -> ImageTexture:
+	return ImageTexture.create_from_image(img)
+
+
+func _build_tiles() -> void:
+	rng.seed = 7
+	var grass := Color("6cc26a")
+	var grass_v := [Color("5eb35e"), Color("7ad07a"), Color("58a858")]
+	# grass variants
+	var gv := []
+	for i in 3:
+		var img := _img()
+		_noise(img, grass, grass_v, 0.18)
+		if i == 1:
+			img.set_pixel(4, 5, Color("8fe08f")); img.set_pixel(4, 4, Color("8fe08f"))
+			img.set_pixel(11, 10, Color("8fe08f")); img.set_pixel(11, 9, Color("8fe08f"))
+		gv.append(_t(img))
+	tiles["grass"] = gv
+	# flowers
+	var fl := _img()
+	_noise(fl, grass, grass_v, 0.15)
+	for p in [[3, 4, "ff6fa8"], [10, 3, "ffe066"], [6, 11, "8fd8ff"], [13, 12, "ff6fa8"]]:
+		var c := Color("#" + p[2])
+		fl.set_pixel(p[0], p[1], c); fl.set_pixel(p[0] + 1, p[1], c)
+		fl.set_pixel(p[0], p[1] + 1, c); fl.set_pixel(p[0] + 1, p[1] + 1, Color("fff8a0"))
+	tiles["flower"] = _t(fl)
+	# road
+	var road := _img()
+	_noise(road, Color("4a4658"), [Color("444052"), Color("504c5e")], 0.25)
+	tiles["road"] = _t(road)
+	# highway (with dash)
+	var hw := road.duplicate()
+	_rect(hw, 2, 7, 6, 2, Color("ffd34d"))
+	tiles["highway"] = _t(hw)
+	# lot
+	var lot := _img()
+	_noise(lot, Color("6a6678"), [Color("625e70"), Color("727080")], 0.2)
+	tiles["lot"] = _t(lot)
+	# sidewalk
+	var sw := _img()
+	_noise(sw, Color("c8c0d0"), [Color("bcb4c4"), Color("d0c8d8")], 0.15)
+	_rect(sw, 0, 15, 16, 1, Color("a8a0b4"))
+	_rect(sw, 15, 0, 1, 16, Color("a8a0b4"))
+	tiles["sidewalk"] = _t(sw)
+	# park path
+	var path := _img()
+	_noise(path, Color("e8c890"), [Color("dcbc84"), Color("f0d4a0")], 0.2)
+	tiles["path"] = _t(path)
+	# sand
+	var sand := _img()
+	_noise(sand, Color("f0dca0"), [Color("e4cc8c"), Color("f8e8b8")], 0.2)
+	tiles["sand"] = _t(sand)
+	# outskirts dirt
+	var dirt := _img()
+	_noise(dirt, Color("c8a070"), [Color("b89060"), Color("d4ac7c")], 0.2)
+	tiles["dirt"] = _t(dirt)
+	# water (2 frames)
+	var wf := []
+	for f in 2:
+		var w := _img()
+		_noise(w, Color("4aa8e8"), [Color("44a0e0")], 0.2)
+		for k in 3:
+			var yy := 3 + k * 5
+			var xx := (k * 6 + f * 3) % 12
+			_rect(w, xx, yy, 4, 1, Color("a8e0ff"))
+		wf.append(_t(w))
+	tiles["water"] = wf
+	# bridge
+	var br := _img()
+	_noise(br, Color("b07a4a"), [Color("a06e40")], 0.15)
+	for y in [0, 5, 10, 15]:
+		_rect(br, 0, y, 16, 1, Color("7a4a2a"))
+	tiles["bridge"] = _t(br)
+	# tree (on grass)
+	var tr := _img()
+	_noise(tr, grass, grass_v, 0.18)
+	_rect(tr, 7, 11, 2, 4, Color("7a4a2a"))
+	for y in range(1, 12):
+		for x in range(1, 15):
+			var d := Vector2(x - 7.5, y - 6.5).length()
+			if d < 6.2:
+				tr.set_pixel(x, y, Color("2f8a4a") if d > 4.8 else (Color("3fa85a") if rng.randf() < 0.8 else Color("5cc070")))
+	tr.set_pixel(5, 4, Color("ff5f7a")); tr.set_pixel(10, 7, Color("ff5f7a")); tr.set_pixel(7, 9, Color("ffe066"))
+	tiles["tree"] = _t(tr)
+	# lollipop tree variant
+	var lt := _img()
+	_noise(lt, grass, grass_v, 0.18)
+	_rect(lt, 7, 8, 2, 8, Color("fff4f0"))
+	for y in range(1, 10):
+		for x in range(3, 13):
+			var d2 := Vector2(x - 7.5, y - 5).length()
+			if d2 < 4.6:
+				var ang := atan2(y - 5, x - 7.5) + d2 * 0.9
+				lt.set_pixel(x, y, Color("ff5fa2") if sin(ang * 2.0) > 0 else Color("fff0f6"))
+	tiles["lolli_tree"] = _t(lt)
+	# bush
+	var bu := _img()
+	_noise(bu, grass, grass_v, 0.18)
+	for y in range(4, 15):
+		for x in range(1, 15):
+			if Vector2((x - 7.5) * 0.8, y - 9.5).length() < 5.2:
+				bu.set_pixel(x, y, Color("3a9a4f") if rng.randf() < 0.85 else Color("58b868"))
+	tiles["bush"] = _t(bu)
+	# fence
+	var fe := _img()
+	_noise(fe, grass, grass_v, 0.18)
+	_rect(fe, 0, 6, 16, 2, Color("fff4f0"))
+	_rect(fe, 0, 11, 16, 2, Color("fff4f0"))
+	for x in [1, 7, 13]:
+		_rect(fe, x, 3, 2, 12, Color("ffffff"))
+		_rect(fe, x, 15, 2, 1, Color("c8c0d0"))
+	tiles["fence"] = _t(fe)
+	# mint fence (plant)
+	var mf := _img()
+	_noise(mf, Color("c8a070"), [Color("b89060")], 0.2)
+	for x in [1, 7, 13]:
+		for y in range(2, 16):
+			mf.set_pixel(x, y, Color("e8364f") if (y / 2) % 2 == 0 else Color("ffffff"))
+			mf.set_pixel(x + 1, y, Color("e8364f") if (y / 2) % 2 == 1 else Color("ffffff"))
+	_rect(mf, 0, 6, 16, 1, Color("8a8a9a"))
+	_rect(mf, 0, 11, 16, 1, Color("8a8a9a"))
+	tiles["mint_fence"] = _t(mf)
+	# gate
+	var ga := _img()
+	_noise(ga, Color("c8a070"), [Color("b89060")], 0.2)
+	_rect(ga, 0, 2, 16, 14, Color("5a5a6a"))
+	for x in range(1, 16, 3):
+		_rect(ga, x, 3, 1, 12, Color("9a9aaa"))
+	_rect(ga, 6, 7, 4, 3, Color("ffe066"))
+	tiles["gate"] = _t(ga)
+	# canyon
+	var ca := _img()
+	_noise(ca, Color("2a1a2a"), [Color("3a2438"), Color("1a101a")], 0.25)
+	tiles["canyon"] = _t(ca)
+	# ramp
+	var ra := _img()
+	_noise(ra, Color("4a4658"), [Color("444052")], 0.2)
+	for i in 16:
+		ra.set_pixel(i, 15 - i, Color("ffe066"))
+		if i < 15:
+			ra.set_pixel(i + 1, 15 - i, Color("ffe066"))
+	for y in range(0, 16, 4):
+		_rect(ra, 0, y, 16, 1, Color("e8364f"))
+	tiles["ramp"] = _t(ra)
+	# rock
+	var ro := _img()
+	_noise(ro, Color("c8a070"), [Color("b89060")], 0.2)
+	for y in range(3, 15):
+		for x in range(2, 14):
+			if Vector2(x - 8, (y - 9) * 1.2).length() < 6:
+				ro.set_pixel(x, y, Color("8a7a8a") if rng.randf() < 0.8 else Color("a89aa8"))
+	tiles["rock"] = _t(ro)
+	# cactus-candy (rock candy crystal) for outskirts
+	var cr := _img()
+	_noise(cr, Color("c8a070"), [Color("b89060")], 0.2)
+	_rect(cr, 7, 8, 2, 7, Color("fff4f0"))
+	for y in range(1, 9):
+		for x in range(4, 12):
+			if abs(x - 7.5) + abs(y - 5) < 4.2:
+				cr.set_pixel(x, y, Color("8fd8ff") if (x + y) % 3 else Color("e0f6ff"))
+	tiles["crystal"] = _t(cr)
+	# interior floor
+	var fw := _img()
+	_noise(fw, Color("d8a878"), [Color("cc9c6c"), Color("e0b484")], 0.15)
+	for y in [3, 7, 11, 15]:
+		_rect(fw, 0, y, 16, 1, Color("b8845a"))
+	tiles["floor"] = _t(fw)
+	var ft := _img()
+	for y in 16:
+		for x in 16:
+			ft.set_pixel(x, y, Color("f0e8f8") if ((x / 8) + (y / 8)) % 2 == 0 else Color("ff9ac8"))
+	tiles["floor_tile"] = _t(ft)
+	var fm := _img()
+	_noise(fm, Color("8a8a9a"), [Color("80808f"), Color("9494a4")], 0.2)
+	tiles["floor_metal"] = _t(fm)
+	# rug
+	var rg := _img()
+	_rect(rg, 0, 0, 16, 16, Color("c84a6a"))
+	_rect(rg, 1, 1, 14, 14, Color("e86a8a"))
+	_rect(rg, 3, 3, 10, 10, Color("ffd34d"))
+	_rect(rg, 5, 5, 6, 6, Color("e86a8a"))
+	tiles["rug"] = _t(rg)
+	# interior wall
+	var iw := _img()
+	_rect(iw, 0, 0, 16, 16, Color("ffd0e0"))
+	for x in range(0, 16, 4):
+		_rect(iw, x, 0, 2, 12, Color("ffc0d4"))
+	_rect(iw, 0, 12, 16, 4, Color("b86a8a"))
+	_rect(iw, 0, 12, 16, 1, Color("8a4a6a"))
+	tiles["wall"] = _t(iw)
+	var iw2 := _img()
+	_rect(iw2, 0, 0, 16, 16, Color("6a7a9a"))
+	_rect(iw2, 0, 12, 16, 4, Color("3a4a6a"))
+	for x in range(0, 16, 8):
+		_rect(iw2, x, 0, 1, 12, Color("5a6a8a"))
+	tiles["wall_dark"] = _t(iw2)
+	# counter
+	var co := _img()
+	_rect(co, 0, 2, 16, 14, Color("8a5a3a"))
+	_rect(co, 0, 2, 16, 4, Color("c8956a"))
+	_rect(co, 0, 6, 16, 1, Color("5a3a2a"))
+	tiles["counter"] = _t(co)
+	# shelf
+	var sh := _img()
+	_rect(sh, 0, 0, 16, 16, Color("7a4a2a"))
+	for y in [1, 6, 11]:
+		_rect(sh, 1, y, 14, 4, Color("4a2a1a"))
+		for x in range(1, 15, 3):
+			var bc: Color = [Color("e8364f"), Color("4aa8ff"), Color("8ef04a"), Color("ffe066"), Color("b36bc2")][rng.randi() % 5]
+			_rect(sh, x, y, 2, 4, bc)
+	tiles["shelf"] = _t(sh)
+	# candy shelf
+	var cs := _img()
+	_rect(cs, 0, 0, 16, 16, Color("ffb0d0"))
+	for y in [1, 6, 11]:
+		_rect(cs, 1, y + 3, 14, 1, Color("c86a9a"))
+		for x in range(2, 14, 4):
+			var cc: Color = [Color("ff4f6d"), Color("4aa8ff"), Color("8ef04a"), Color("ffe066")][rng.randi() % 4]
+			_rect(cs, x, y, 3, 3, cc)
+	tiles["candy_shelf"] = _t(cs)
+	# table
+	var tb := _img()
+	_rect(tb, 2, 3, 12, 8, Color("c8956a"))
+	_rect(tb, 2, 3, 12, 2, Color("e0b484"))
+	_rect(tb, 3, 11, 2, 4, Color("7a4a2a"))
+	_rect(tb, 11, 11, 2, 4, Color("7a4a2a"))
+	tiles["table"] = _t(tb)
+	# soda table (bar) with cups
+	var st := tb.duplicate()
+	_rect(st, 4, 1, 2, 3, Color("e8364f")); _rect(st, 9, 1, 2, 3, Color("8ef04a"))
+	tiles["soda_table"] = _t(st)
+	# bed
+	var bd := _img()
+	_rect(bd, 1, 1, 14, 15, Color("7a4a2a"))
+	_rect(bd, 2, 2, 12, 13, Color("ff9ac8"))
+	_rect(bd, 3, 2, 10, 4, Color("ffffff"))
+	_rect(bd, 2, 8, 12, 1, Color("e06aa0"))
+	tiles["bed"] = _t(bd)
+	# tv
+	var tv := _img()
+	_rect(tv, 1, 3, 14, 10, Color("2a2a38"))
+	_rect(tv, 2, 4, 12, 8, Color("4dd9c0"))
+	_rect(tv, 4, 13, 8, 2, Color("5a5a6a"))
+	tiles["tv"] = _t(tv)
+	# plant pot
+	var pp := _img()
+	_rect(pp, 5, 10, 6, 5, Color("c86a3a"))
+	for y in range(2, 11):
+		for x in range(3, 13):
+			if Vector2(x - 7.5, y - 6).length() < 4.4:
+				pp.set_pixel(x, y, Color("3fa85a"))
+	tiles["pot"] = _t(pp)
+	# soda machine / fridge
+	var fr := _img()
+	_rect(fr, 1, 0, 14, 16, Color("e8364f"))
+	_rect(fr, 3, 2, 10, 8, Color("a8e0ff"))
+	for x in [4, 7, 10]:
+		_rect(fr, x, 4, 2, 4, [Color("8a5030"), Color("8ef04a"), Color("ffe066")][x % 3])
+	_rect(fr, 3, 12, 10, 2, Color("2a2a38"))
+	tiles["fridge"] = _t(fr)
+	# arcade cabinet
+	var ac := _img()
+	_rect(ac, 2, 0, 12, 16, Color("3a2a6a"))
+	_rect(ac, 4, 2, 8, 6, Color("8ef04a"))
+	_rect(ac, 4, 10, 2, 2, Color("e8364f")); _rect(ac, 9, 10, 3, 2, Color("ffe066"))
+	tiles["arcade"] = _t(ac)
+	# tools / lift (garage)
+	var tl := _img()
+	_rect(tl, 0, 0, 16, 16, Color("5a5a6a"))
+	_rect(tl, 2, 2, 12, 3, Color("ffe066"))
+	_rect(tl, 3, 7, 1, 7, Color("c8c8d8")); _rect(tl, 6, 7, 2, 6, Color("e8364f")); _rect(tl, 10, 7, 3, 3, Color("c8c8d8"))
+	tiles["tools"] = _t(tl)
+	# exit mat
+	var ex := _img()
+	_rect(ex, 0, 0, 16, 16, Color("d8a878"))
+	_rect(ex, 2, 4, 12, 10, Color("8a3a5a"))
+	_rect(ex, 4, 6, 8, 6, Color("b85a7a"))
+	tiles["exit"] = _t(ex)
+	# gas pump
+	var gp := _img()
+	_rect(gp, 0, 0, 16, 16, Color("6a6678"))
+	_rect(gp, 3, 1, 10, 14, Color("e8364f"))
+	_rect(gp, 5, 3, 6, 4, Color("fffaf0"))
+	_rect(gp, 13, 6, 2, 6, Color("2a2a38"))
+	tiles["pump"] = _t(gp)
+	# bench
+	var be := _img()
+	_rect(be, 1, 5, 14, 3, Color("b07a4a"))
+	_rect(be, 1, 9, 14, 2, Color("b07a4a"))
+	_rect(be, 2, 11, 2, 4, Color("5a5a6a")); _rect(be, 12, 11, 2, 4, Color("5a5a6a"))
+	tiles["bench"] = _t(be)
+	# bus stop sign
+	var bs := _img()
+	_rect(bs, 7, 6, 2, 10, Color("5a5a6a"))
+	_rect(bs, 3, 0, 10, 7, Color("4aa8ff"))
+	_rect(bs, 5, 2, 6, 3, Color("ffffff"))
+	tiles["bus_sign"] = _t(bs)
+	# lamp post
+	var lp := _img()
+	_rect(lp, 7, 3, 2, 13, Color("3a3a48"))
+	_rect(lp, 5, 0, 6, 4, Color("ffe066"))
+	tiles["lamp"] = _t(lp)
+	# turret (peppermint cannon)
+	var tu := _img()
+	_noise(tu, Color("c8a070"), [Color("b89060")], 0.2)
+	for y in range(2, 15):
+		for x in range(1, 15):
+			var d3 := Vector2(x - 7.5, y - 8.5).length()
+			if d3 < 6:
+				var ang2 := atan2(y - 8.5, x - 7.5)
+				tu.set_pixel(x, y, Color("e8364f") if int(floor((ang2 + PI) / (PI / 4))) % 2 == 0 else Color("ffffff"))
+	_rect(tu, 6, 7, 4, 3, Color("2a2a38"))
+	tiles["turret"] = _t(tu)
+	# bell (Peppermint Plant)
+	var bl := _img()
+	_noise(bl, Color("8a8a9a"), [Color("80808f")], 0.2)
+	_rect(bl, 7, 0, 2, 3, Color("5a3a2a"))
+	for y in range(3, 14):
+		var bw := 2 + int((y - 3) * 0.55)
+		_rect(bl, 8 - bw, y, bw * 2, 1, Color("ffd030") if y < 12 else Color("c89a20"))
+	_rect(bl, 6, 2, 4, 2, Color("ffd030"))
+	_rect(bl, 7, 13, 2, 2, Color("8a5a1a"))
+	bl.set_pixel(6, 6, Color("fff4b0")); bl.set_pixel(6, 7, Color("fff4b0"))
+	tiles["bell"] = _t(bl)
+	# chalkboard / desk for school
+	var cb := _img()
+	_rect(cb, 0, 1, 16, 12, Color("7a4a2a"))
+	_rect(cb, 1, 2, 14, 10, Color("2f5a3a"))
+	_rect(cb, 3, 4, 5, 1, Color("ffffff")); _rect(cb, 3, 7, 8, 1, Color("ffffff")); _rect(cb, 9, 4, 3, 1, Color("ffffff"))
+	tiles["board"] = _t(cb)
+	var dk := _img()
+	_rect(dk, 2, 5, 12, 6, Color("c8956a"))
+	_rect(dk, 2, 5, 12, 2, Color("e0b484"))
+	_rect(dk, 3, 11, 2, 4, Color("7a4a2a")); _rect(dk, 11, 11, 2, 4, Color("7a4a2a"))
+	_rect(dk, 5, 3, 4, 2, Color("ffffff"))
+	tiles["desk"] = _t(dk)
+	# conveyor (factory)
+	var cv := _img()
+	_rect(cv, 0, 3, 16, 10, Color("3a3a48"))
+	for x in range(0, 16, 4):
+		_rect(cv, x, 4, 2, 8, Color("5a5a6a"))
+	_rect(cv, 3, 5, 3, 3, Color("ff5fa2")); _rect(cv, 10, 7, 3, 3, Color("8ef04a"))
+	tiles["conveyor"] = _t(cv)
+	# stove (grill)
+	var sv := _img()
+	_rect(sv, 1, 1, 14, 14, Color("c8c8d8"))
+	_rect(sv, 3, 3, 4, 4, Color("2a2a38")); _rect(sv, 9, 3, 4, 4, Color("2a2a38"))
+	_rect(sv, 4, 4, 2, 2, Color("ff6a3a")); _rect(sv, 10, 4, 2, 2, Color("ff6a3a"))
+	_rect(sv, 2, 9, 12, 5, Color("8a8a9a"))
+	tiles["stove"] = _t(sv)
+	# mailbox (post office)
+	var mb := _img()
+	_rect(mb, 3, 2, 10, 9, Color("3a5aa8"))
+	_rect(mb, 4, 4, 8, 2, Color("1d1424"))
+	_rect(mb, 7, 11, 2, 5, Color("5a5a6a"))
+	tiles["mailbox"] = _t(mb)
+	# museum pieces
+	var pd := _img()
+	_rect(pd, 1, 6, 14, 10, Color("c8c0d0"))
+	_rect(pd, 1, 6, 14, 2, Color("e8e0f0"))
+	_rect(pd, 3, 9, 10, 1, Color("a8a0b4"))
+	tiles["pedestal"] = _t(pd)
+	var pq := _img()
+	_rect(pq, 2, 3, 12, 9, Color("8a5a1a"))
+	_rect(pq, 3, 4, 10, 7, Color("ffd030"))
+	for yy in [5, 7, 9]:
+		_rect(pq, 4, yy, 8, 1, Color("8a5a1a"))
+	tiles["plaque"] = _t(pq)
+	var cs2 := _img()
+	_rect(cs2, 1, 8, 14, 8, Color("7a4a2a"))
+	_rect(cs2, 2, 1, 12, 8, Color(0.75, 0.9, 1.0, 0.55))
+	_rect(cs2, 2, 1, 12, 1, Color("ffffff"))
+	_rect(cs2, 3, 2, 2, 5, Color(1, 1, 1, 0.5))
+	tiles["case"] = _t(cs2)
+	var aq := _img()
+	_rect(aq, 0, 0, 16, 16, Color("2a2a38"))
+	_rect(aq, 1, 1, 14, 12, Color("4aa8e8"))
+	_rect(aq, 1, 11, 14, 2, Color("f0dca0"))
+	_rect(aq, 3, 7, 1, 4, Color("3fa85a")); _rect(aq, 12, 6, 1, 5, Color("3fa85a"))
+	tiles["aquarium"] = _t(aq)
+	var pf := _img()
+	_rect(pf, 0, 0, 16, 16, Color("ffd0e0"))
+	for x in range(0, 16, 4):
+		_rect(pf, x, 0, 2, 12, Color("ffc0d4"))
+	_rect(pf, 0, 12, 16, 4, Color("b86a8a"))
+	tiles["painting"] = _t(pf)
+	for i in 8:
+		tex["painting_%d" % i] = _make_painting(i)
+	# mailbox/sign generic
+	var sg := _img()
+	_noise(sg, grass, grass_v, 0.18)
+	_rect(sg, 7, 8, 2, 8, Color("7a4a2a"))
+	_rect(sg, 1, 1, 14, 8, Color("fffaf0"))
+	_rect(sg, 1, 1, 14, 1, Color("c8956a")); _rect(sg, 1, 8, 14, 1, Color("c8956a"))
+	tiles["sign"] = _t(sg)
+	_build_nature_tiles(grass, grass_v)
+
+
+func _build_nature_tiles(grass: Color, grass_v: Array) -> void:
+	# forest trail
+	var tr := _img()
+	_noise(tr, Color("c89a62"), [Color("b88a54"), Color("d4a870"), Color("a87a48")], 0.3)
+	for i in 4:
+		tr.set_pixel(rng.randi() % 16, rng.randi() % 16, Color("8a6a40"))
+	tiles["trail"] = _t(tr)
+	# gumdrop mushroom
+	var mu := _img()
+	_noise(mu, grass, grass_v, 0.18)
+	_rect(mu, 6, 8, 4, 6, Color("fff0e0"))
+	for y in range(2, 9):
+		for x in range(2, 14):
+			if Vector2(x - 7.5, (y - 8) * 1.4).length() < 6.0:
+				mu.set_pixel(x, y, Color("e8364f"))
+	for p in [[5, 5], [9, 4], [11, 7], [4, 7]]:
+		_rect(mu, p[0], p[1], 2, 1, Color("fffaf0"))
+	tiles["mushroom"] = _t(mu)
+	# log
+	var lg := _img()
+	_noise(lg, grass, grass_v, 0.18)
+	_rect(lg, 1, 7, 14, 6, Color("8a5a3a"))
+	_rect(lg, 1, 7, 14, 1, Color("a87048"))
+	_rect(lg, 1, 12, 14, 1, Color("6a4020"))
+	_rect(lg, 13, 7, 2, 6, Color("e0b080"))
+	_rect(lg, 13, 9, 1, 2, Color("a87048"))
+	tiles["log"] = _t(lg)
+	# stump
+	var st := _img()
+	_noise(st, grass, grass_v, 0.18)
+	_rect(st, 4, 6, 8, 8, Color("8a5a3a"))
+	_rect(st, 4, 5, 8, 3, Color("e0b080"))
+	_rect(st, 6, 6, 4, 1, Color("a87048"))
+	tiles["stump"] = _t(st)
+	# campfire (flames drawn live by J)
+	var cf := _img()
+	_noise(cf, grass, grass_v, 0.18)
+	for p in [[3, 12], [6, 13], [9, 13], [12, 12], [4, 10], [11, 10]]:
+		_rect(cf, p[0], p[1], 2, 2, Color("8a8090"))
+	_rect(cf, 4, 11, 8, 2, Color("6a4020"))
+	_rect(cf, 6, 10, 4, 1, Color("ff8f30"))
+	tiles["campfire"] = _t(cf)
+	# berry bush
+	var be := _img()
+	_noise(be, grass, grass_v, 0.18)
+	for y in range(3, 15):
+		for x in range(1, 15):
+			if Vector2(x - 7.5, y - 9).length() < 6.4:
+				be.set_pixel(x, y, Color("2f8a4a") if rng.randf() < 0.6 else Color("3fa85a"))
+	for p in [[4, 7], [9, 6], [11, 10], [6, 11], [8, 9], [3, 11]]:
+		_rect(be, p[0], p[1], 2, 2, Color("8a3ad8"))
+		be.set_pixel(p[0], p[1], Color("c890ff"))
+	tiles["berry"] = _t(be)
+	# trail passport stamp post
+	var sp := _img()
+	_noise(sp, grass, grass_v, 0.18)
+	_rect(sp, 7, 6, 2, 10, Color("7a4a2a"))
+	_rect(sp, 3, 1, 10, 7, Color("4a8a4a"))
+	_rect(sp, 4, 2, 8, 5, Color("ffe066"))
+	_rect(sp, 6, 3, 4, 3, Color("e8364f"))
+	tiles["stamp"] = _t(sp)
+	# telescope
+	var te := _img()
+	_noise(te, grass, grass_v, 0.18)
+	_rect(te, 7, 8, 2, 7, Color("3a3a48"))
+	_rect(te, 4, 14, 8, 1, Color("3a3a48"))
+	_rect(te, 3, 4, 10, 4, Color("c8954a"))
+	_rect(te, 11, 3, 3, 6, Color("ffd030"))
+	_rect(te, 2, 5, 1, 2, Color("8fd8ff"))
+	tiles["telescope"] = _t(te)
+	# waterfall (2 frames)
+	var ff := []
+	for f in 2:
+		var fw := _img()
+		_noise(fw, Color("8fd8ff"), [Color("a8e4ff"), Color("c8f0ff")], 0.3)
+		for x in range(0, 16, 3):
+			_rect(fw, x, (f * 5 + x * 3) % 16, 1, 6, Color("ffffff"))
+		ff.append(_t(fw))
+	tiles["falls"] = ff
+
+
+# ------------------------------------------------------------------ text drawing
+func draw_text(ci: CanvasItem, pos: Vector2, text: String, col: Color = Color.WHITE, scale: int = 2, shadow: bool = false) -> void:
+	var x := pos.x
+	var y := pos.y
+	for i in text.length():
+		var ch := text[i]
+		if ch == "\n":
+			x = pos.x
+			y += (GH + 2) * scale
+			continue
+		var idx = glyph_index.get(ch, glyph_index.get(ch.to_upper(), glyph_index["?"]))
+		var src := Rect2(idx * GW, 0, GW, GH)
+		var dst := Rect2(round(x), round(y), GW * scale, GH * scale)
+		if shadow:
+			ci.draw_texture_rect_region(font_tex, Rect2(dst.position + Vector2(scale, scale), dst.size), src, Color(0, 0, 0, col.a * 0.6))
+		ci.draw_texture_rect_region(font_tex, dst, src, col)
+		x += ADV * scale
+
+
+func text_width(text: String, scale: int = 2) -> int:
+	return text.length() * ADV * scale - scale
+
+
+func draw_text_centered(ci: CanvasItem, cx: float, y: float, text: String, col: Color = Color.WHITE, scale: int = 2, shadow: bool = false) -> void:
+	draw_text(ci, Vector2(cx - text_width(text, scale) / 2.0, y), text, col, scale, shadow)
+
+
+func wrap(text: String, max_chars: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for para in text.split("\n"):
+		var line := ""
+		for word in para.split(" "):
+			if line == "":
+				line = word
+			elif line.length() + 1 + word.length() <= max_chars:
+				line += " " + word
+			else:
+				out.append(line)
+				line = word
+		out.append(line)
+	return out
+
+
+func tile_tex(name: String, anim_t: float = 0.0, variant: int = 0) -> Texture2D:
+	var t = tiles.get(name)
+	if t is Array:
+		if name == "water" or name == "falls":
+			return t[int(anim_t * 2.0) % t.size()]
+		return t[variant % t.size()]
+	return t
+
+
+
+## Procedural candy paintings (14x10 canvases in a gold frame -> 16x12).
+func _make_painting(i: int) -> ImageTexture:
+	var r := RandomNumberGenerator.new()
+	r.seed = 1000 + i * 77
+	var img := Image.create_empty(16, 12, false, Image.FORMAT_RGBA8)
+	img.fill(Color("c89a20"))
+	_rect(img, 0, 0, 16, 1, Color("ffd030"))
+	_rect(img, 0, 0, 1, 12, Color("ffd030"))
+	var cv := func(x: int, y: int, c: Color) -> void:
+		if x >= 0 and y >= 0 and x < 14 and y < 10:
+			img.set_pixel(x + 1, y + 1, c)
+	for y in 10:
+		for x in 14:
+			var c := Color.WHITE
+			match i:
+				0:  # starry night
+					c = Color("1a2a6a") if (x + y) % 5 else Color("2a3a8a")
+					if r.randf() < 0.12:
+						c = Color("ffe066")
+					if Vector2(x - 10, y - 2).length() < 2:
+						c = Color("fff4b0")
+				1:  # lollipop swirl
+					var d := Vector2(x - 6.5, y - 4.5)
+					c = Color("ff5fa2") if sin(atan2(d.y, d.x) * 2.0 + d.length() * 1.3) > 0 else Color("fff0f6")
+				2:  # gumdrop hills
+					c = Color("8fd8ff")
+					var hill := 6 + int(sin(x * 0.9) * 2)
+					if y >= hill:
+						c = [Color("8ef04a"), Color("ff8fc8"), Color("ffd030")][(x / 5) % 3]
+					if Vector2(x - 11, y - 2).length() < 1.6:
+						c = Color("ffe066")
+				3:  # candy cane composition
+					c = Color("e8364f") if ((x + y * 2) / 3) % 2 == 0 else Color("ffffff")
+					if x == 5 or y == 4:
+						c = Color("1d1424")
+				4:  # portrait of a gummy
+					c = Color("4dd9c0")
+					if Vector2((x - 6.5) * 0.9, y - 5).length() < 4:
+						c = Color("ff4f6d")
+					if (x == 5 or x == 8) and y == 4:
+						c = Color("1d1424")
+					if y == 6 and x >= 6 and x <= 7:
+						c = Color("8a1020")
+				5:  # the sour scream
+					c = Color("ff8f3a") if y < 5 else Color("3a5aa8")
+					if Vector2((x - 7) * 1.2, y - 5).length() < 3:
+						c = Color("8ef04a")
+					if x == 7 and y >= 5 and y <= 6:
+						c = Color("1d1424")
+				6:  # sprinkles #47
+					c = Color("fff8f0")
+					if r.randf() < 0.35:
+						c = [Color("ff5fa2"), Color("4aa8ff"), Color("ffe066"), Color("8ef04a"), Color("b36bc2")][r.randi() % 5]
+				7:  # sunrise over the fizzy pop
+					c = Color("ffb06a").lerp(Color("ff5fa2"), y / 10.0)
+					if Vector2(x - 7, y - 7).length() < 3:
+						c = Color("ffe066")
+					if y >= 8:
+						c = Color("e8364f")
+			cv.call(x, y, c)
+	return ImageTexture.create_from_image(img)
