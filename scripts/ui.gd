@@ -100,6 +100,7 @@ func enter_name(title: String = "What's your name?", max_len: int = 10) -> Strin
 
 
 func show_map() -> void:
+	_map_open()
 	map_mode = true
 	Sfx.play("select")
 	await _map_done
@@ -161,11 +162,20 @@ func _process(delta: float) -> void:
 		G.clear_input()
 		return
 	if map_mode:
-		if G.take("ok") or G.take("cancel") or G.take("map") or G.take("menu"):
+		if G.take("cancel") or G.take("map") or G.take("menu"):
 			map_mode = false
 			Sfx.play("back")
 			_map_done.emit()
+			return
+		_map_input(delta)
 		return
+	if G.mode == "world" and dlg.is_empty() and mnu.is_empty():
+		if G.take("zoom_in"):
+			mini_zoom = maxi(0, mini_zoom - 1)
+			Sfx.play("blip")
+		elif G.take("zoom_out"):
+			mini_zoom = mini(MINI_TILES.size() - 1, mini_zoom + 1)
+			Sfx.play("blip")
 	if not banner.is_empty():
 		banner["t"] += delta
 		if banner["t"] > banner["dur"] or (banner["t"] > 0.6 and G.take("ok")):
@@ -183,7 +193,7 @@ func _process_dlg(delta: float) -> void:
 	var full: String = dlg["text"]
 	if dlg["shown"] < full.length():
 		var before := int(dlg["shown"])
-		dlg["shown"] = min(full.length(), dlg["shown"] + delta * 55.0)
+		dlg["shown"] = min(full.length(), dlg["shown"] + delta * Opt.text_cps())
 		if int(dlg["shown"]) != before:
 			blip_acc += 1
 			if int(blip_acc) % 2 == 0 and full[min(before, full.length() - 1)] != " ":
@@ -467,7 +477,7 @@ func _draw_minimap() -> void:
 		return
 	var top := 46.0 if G.car["owned"] else 6.0
 	var box := Rect2(518, top, 116, 76)
-	var tiles := Vector2(58, 38)
+	var tiles: Vector2 = MINI_TILES[mini_zoom]
 	var ptile: Vector2 = w.pos / 16.0
 	var src := Rect2(ptile - tiles / 2.0, tiles)
 	src.position.x = clamp(src.position.x, 0, w.W - tiles.x)
@@ -508,7 +518,7 @@ func _draw_minimap() -> void:
 	var pp := box.position + (ptile - src.position) * k
 	draw_circle(pp, 3.5, Color("1d1424"))
 	draw_circle(pp, 2.5, Color("ffffff") if int(t * 3) % 2 == 0 else Color("ffe066"))
-	Art.draw_text(self, box.position + Vector2(3, box.size.y - 9), "M: map", Color(1, 1, 1, 0.7), 1, true)
+	Art.draw_text(self, box.position + Vector2(3, box.size.y - 9), "M: map  +/-", Color(1, 1, 1, 0.7), 1, true)
 
 
 ## Where an online friend is, in map tiles (or (-1,-1) if unknown).
@@ -525,63 +535,142 @@ func _remote_tile(rp: Dictionary) -> Vector2:
 	return Vector2(-1, -1)
 
 
+var map_zoom := 2.7
+var map_center := Vector2.ZERO
+const MAP_VIEW := Rect2(10, 26, 620, 312)
+const MINI_TILES := [Vector2(30, 20), Vector2(58, 38), Vector2(110, 72)]
+var mini_zoom := 1
+const REGION_LABELS := [["SUGAR FLATS", Vector2(122, 20)], ["GUMDROP WOODS", Vector2(122, 70)], ["LAKE LOLLIPOP", Vector2(70, 151)],
+	["GINGERBREAD VILLAGE", Vector2(48, 194)], ["FROSTING FIELDS", Vector2(122, 196)], ["CHOCOLATE DESERT", Vector2(76, 270)],
+	["PEPPERMINT PEAKS", Vector2(205, 140)], ["PEPPERMINT PLANT", Vector2(185, 8)], ["BUBBLEGUM BAY", Vector2(48, 90)]]
+
+
+func _map_fit_zoom() -> float:
+	var w = G.world
+	return minf(MAP_VIEW.size.x / float(w.W), MAP_VIEW.size.y / float(w.H))
+
+
+## Called when the big map opens: centered on you, medium zoom.
+func _map_open() -> void:
+	var w = G.world
+	var ppos: Vector2 = w.pos
+	if G.area != "out" and w.bld_by_id.has(G.area):
+		var d: Vector2i = w.building_door(G.area)
+		ppos = Vector2(d.x * 16 + 8, d.y * 16 + 8)
+	map_center = ppos / 16.0
+	map_zoom = 2.7
+
+
+func _map_input(delta: float) -> void:
+	var w = G.world
+	var zooms := [_map_fit_zoom(), 1.6, 2.7, 4.5, 7.0]
+	var zi := 0
+	for i in zooms.size():
+		if map_zoom >= float(zooms[i]) - 0.01:
+			zi = i
+	if G.take("zoom_in") or G.take("ok"):
+		map_zoom = zooms[mini(zi + 1, zooms.size() - 1)]
+		Sfx.play("blip")
+	if G.take("zoom_out"):
+		map_zoom = zooms[maxi(zi - 1, 0)]
+		Sfx.play("blip")
+	var v := Vector2.ZERO
+	if G.held("left"): v.x -= 1
+	if G.held("right"): v.x += 1
+	if G.held("up"): v.y -= 1
+	if G.held("down"): v.y += 1
+	map_center += v * delta * 260.0 / map_zoom
+	var half := MAP_VIEW.size / map_zoom / 2.0
+	var mx := Vector2(w.W, w.H)
+	map_center.x = clampf(map_center.x, half.x, mx.x - half.x) if half.x * 2.0 < mx.x else mx.x / 2.0
+	map_center.y = clampf(map_center.y, half.y, mx.y - half.y) if half.y * 2.0 < mx.y else mx.y / 2.0
+
+
+func _map_pt(tile: Vector2) -> Vector2:
+	var vs := MAP_VIEW.size / map_zoom
+	var src_pos := map_center - vs / 2.0
+	return MAP_VIEW.position + (tile - src_pos) * map_zoom
+
+
+func _map_view_ok(p: Vector2) -> bool:
+	return MAP_VIEW.grow(-2).has_point(p)
+
+
 func _draw_full_map() -> void:
 	var w = G.world
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.07, 0.05, 0.1, 0.95))
 	if w == null or w.minimap_tex == null:
 		return
-	var sc := 2.7
-	var size := Vector2(w.W, w.H) * sc
-	var origin := Vector2((640 - size.x) / 2.0, 24)
-	draw_rect(Rect2(origin - Vector2(3, 3), size + Vector2(6, 6)), C_EDGE)
-	draw_texture_rect(w.minimap_tex, Rect2(origin, size), false)
-	Art.draw_text(self, Vector2(origin.x, 6), "MAP OF SPRINKLETON", C_HI, 2)
-	Art.draw_text(self, Vector2(origin.x + size.x - Art.text_width("M / X to close", 1), 10), "M / X to close", C_DIM, 1)
+	var vs := MAP_VIEW.size / map_zoom
+	var src := Rect2(map_center - vs / 2.0, vs)
+	var clip := src.intersection(Rect2(Vector2.ZERO, Vector2(w.W, w.H)))
+	draw_rect(MAP_VIEW.grow(3), C_EDGE)
+	draw_rect(MAP_VIEW, Color("1d1424"))
+	if clip.size.x > 0 and clip.size.y > 0:
+		draw_texture_rect_region(w.minimap_tex, Rect2(_map_pt(clip.position), clip.size * map_zoom), clip)
+	Art.draw_text(self, Vector2(12, 6), "MAP", C_HI, 2)
+	Art.draw_text(self, Vector2(70, 10), "Arrows: move   +/- or Z: zoom   M/X: close", C_DIM, 1)
 	var placed: Array = []
-	for id in MAP_LABELS:
-		var b: Dictionary = w.bld_by_id.get(id, {})
-		if b.is_empty():
-			continue
-		var c := origin + Vector2(b["x"] + b["w"] / 2.0, b["y"] + b["h"] / 2.0) * sc
-		var label: String = SHORT[id]
-		var lw := Art.text_width(label, 1)
-		var r := Rect2(c.x - lw / 2.0 - 2, c.y - 5, lw + 4, 10)
-		var tries := 0
-		while tries < 6:
-			var hit := false
-			for pr in placed:
-				if (pr as Rect2).intersects(r):
-					hit = true
-			if not hit:
-				break
-			r.position.y += 11 if tries % 2 == 0 else -22
-			tries += 1
-		placed.append(r)
-		draw_rect(r, Color(0.11, 0.08, 0.14, 0.85))
-		Art.draw_text(self, r.position + Vector2(2, 1), label, Color("fffaf0"), 1)
+	if map_zoom >= 1.5:
+		for id in MAP_LABELS:
+			var b: Dictionary = w.bld_by_id.get(id, {})
+			if b.is_empty():
+				continue
+			var c := _map_pt(Vector2(b["x"] + b["w"] / 2.0, b["y"] + b["h"] / 2.0))
+			if not _map_view_ok(c):
+				continue
+			var label: String = SHORT.get(id, id)
+			var lw := Art.text_width(label, 1)
+			var r := Rect2(c.x - lw / 2.0 - 2, c.y - 5, lw + 4, 10)
+			var tries := 0
+			while tries < 6:
+				var hit := false
+				for pr in placed:
+					if (pr as Rect2).intersects(r):
+						hit = true
+				if not hit:
+					break
+				r.position.y += 11 if tries % 2 == 0 else -22
+				tries += 1
+			placed.append(r)
+			draw_rect(r, Color(0.11, 0.08, 0.14, 0.85))
+			Art.draw_text(self, r.position + Vector2(2, 1), label, Color("fffaf0"), 1)
+	for rl in REGION_LABELS:
+		var rp := _map_pt(rl[1])
+		if _map_view_ok(rp):
+			Art.draw_text_centered(self, rp.x, rp.y, rl[0], Color(1, 1, 1, 0.75), 1 if map_zoom < 4.0 else 2, true)
 	for tp in w.task_targets():
-		var mp := origin + (Vector2(tp) + Vector2(0.5, 0.5)) * sc
-		draw_circle(mp, 5, Color("1d1424"))
-		draw_circle(mp, 4, Color("ffe066") if G.task.get("kind", "") != "prank" else Color("ff5fa2"))
+		var mp := _map_pt(Vector2(tp) + Vector2(0.5, 0.5))
+		if _map_view_ok(mp):
+			draw_circle(mp, 5, Color("1d1424"))
+			draw_circle(mp, 4, Color("ffe066") if G.task.get("kind", "") != "prank" else Color("ff5fa2"))
 	if G.car["owned"] and G.car["area"] == "out":
-		var cp: Vector2 = origin + w.car_pos() / 16.0 * sc
-		draw_rect(Rect2(cp - Vector2(4, 3), Vector2(8, 6)), Color("7fd8ff"))
-		Art.draw_text(self, cp + Vector2(6, -4), "kart", Color("7fd8ff"), 1)
+		var cp: Vector2 = _map_pt(w.car_pos() / 16.0)
+		if _map_view_ok(cp):
+			draw_rect(Rect2(cp - Vector2(4, 3), Vector2(8, 6)), Color("7fd8ff"))
+			Art.draw_text(self, cp + Vector2(6, -4), "kart", Color("7fd8ff"), 1)
 	if Net.active:
 		for rid in Net.remotes:
-			var rp: Dictionary = Net.remotes[rid]
-			var rt := _remote_tile(rp)
+			var rp2: Dictionary = Net.remotes[rid]
+			var rt := _remote_tile(rp2)
 			if rt.x < 0:
 				continue
-			var rmp := origin + rt * sc
-			draw_circle(rmp, 5, Color("1d1424"))
-			draw_circle(rmp, 3.8, Color("7fd8ff"))
-			Art.draw_text(self, rmp + Vector2(7, -4), str(rp.get("name", "?")), Color("7fd8ff"), 1, true)
+			var rmp := _map_pt(rt)
+			if _map_view_ok(rmp):
+				draw_circle(rmp, 5, Color("1d1424"))
+				draw_circle(rmp, 3.8, Color("7fd8ff"))
+				Art.draw_text(self, rmp + Vector2(7, -4), str(rp2.get("name", "?")), Color("7fd8ff"), 1, true)
 	var ppos: Vector2 = w.pos
-	if G.area != "out":
+	if G.area != "out" and w.bld_by_id.has(G.area):
 		var d: Vector2i = w.building_door(G.area)
 		ppos = Vector2(d.x * 16 + 8, d.y * 16 + 8)
-	var pp := origin + ppos / 16.0 * sc
-	draw_circle(pp, 6, Color("1d1424"))
-	draw_circle(pp, 4.5, Color("ffffff") if int(t * 3) % 2 == 0 else Color("ff5fa2"))
-	Art.draw_text(self, pp + Vector2(8, -4), "YOU", Color("ffffff"), 1, true)
+	var pp := _map_pt(ppos / 16.0)
+	if _map_view_ok(pp):
+		draw_circle(pp, 6, Color("1d1424"))
+		draw_circle(pp, 4.5, Color("ffffff") if int(t * 3) % 2 == 0 else Color("ff5fa2"))
+		Art.draw_text(self, pp + Vector2(8, -4), "YOU", Color("ffffff"), 1, true)
+	else:
+		var dirv := (pp - MAP_VIEW.get_center()).normalized()
+		var edge := MAP_VIEW.get_center() + dirv * Vector2(290, 140)
+		draw_circle(edge, 7, Color("ff5fa2"))
+		Art.draw_text(self, edge + Vector2(-8, 9), "YOU", Color("ffffff"), 1, true)

@@ -82,6 +82,19 @@ const BOOK_TITLES := ["Apple Pie Adventures", "Bubblegum Bandits", "Caramel Cast
 	"Gummy Giants", "Happy Hard Candy", "Ice Cream Island", "Jelly Jungle", "Kooky Kettle Corn", "Lollipop Lost",
 	"Marshmallow Moon", "Nougat Ninjas", "Orange Owls", "Peppermint Pirates", "Quiet Quince", "Rock Candy Rocket",
 	"Sour Space", "Toffee Time", "Upside-Down Cake", "Very Vanilla", "Waffle World", "Xtra Sprinkles", "Yummy Yams", "Zany Zucchini"]
+# candy range + candy crazy
+var cross := Vector2(320, 180)
+var targets: Array = []
+var bubbles: Array = []
+var spawn_t := 0.0
+var shake_t := 0.0
+var slots: Array = []        # rage room objects
+var slot_sel := 0
+var bits: Array = []         # flying candy pieces
+var smashed := 0
+var combo_t := 0.0
+const RANGE_ROWS := [110.0, 170.0, 230.0]
+const RAGE_KINDS := ["vase", "tv", "lamp", "cake", "jar"]
 # fishing
 var fish_state := ""
 var fish_timer := 0.0
@@ -147,6 +160,24 @@ func run(m: String, p: Dictionary = {}) -> int:
 			brushed = 0
 			bug_tooth = -1
 			bug_t = 0.6
+		"range":
+			title = "CANDY RANGE" if not params.get("shift", false) else "RANGE SHIFT"
+			time_left = 40.0
+			score = 0
+			targets.clear()
+			bubbles.clear()
+			spawn_t = 0.0
+			cross = Vector2(320, 170)
+		"rage":
+			title = "CANDY CRAZY"
+			time_left = 30.0
+			smashed = 0
+			slot_sel = 0
+			bits.clear()
+			slots.clear()
+			for r in 3:
+				for c in 4:
+					slots.append({"p": Vector2(140 + c * 120, 105 + r * 80), "kind": RAGE_KINDS.pick_random(), "t": 0.0, "col": randi() % 5})
 		"fish":
 			title = "FISHING"
 			fish_state = "wait"
@@ -316,11 +347,21 @@ func _process(delta: float) -> void:
 				result = score
 			elif mode == "brush":
 				result = brushed
+			elif mode == "range":
+				result = score
+			elif mode == "rage":
+				result = smashed
 			_done.emit(result)
 		return
 	match mode:
 		"lifeguard":
 			_process_lifeguard(delta)
+			return
+		"range":
+			_process_range(delta)
+			return
+		"rage":
+			_process_rage(delta)
 			return
 		"sort":
 			_process_sort(delta)
@@ -519,6 +560,196 @@ func _draw_race() -> void:
 	Art.draw_text_centered(self, 320, 318, commentary, Color("fffaf0"), 2, true)
 	var pick: int = params.get("pick", 0)
 	Art.draw_text(self, Vector2(330, 8), "YOUR PICK: " + E.RACERS[pick]["name"], Color("ffe066"), 1)
+
+
+# ------------------------------------------------------------------ candy range
+func _gun_radius() -> float:
+	return 12.0 + 5.0 * int(params.get("gun", 0))
+
+
+func _process_range(delta: float) -> void:
+	time_left -= delta
+	shake_t = maxf(0.0, shake_t - delta)
+	var v := Vector2.ZERO
+	if G.held("left"): v.x -= 1
+	if G.held("right"): v.x += 1
+	if G.held("up"): v.y -= 1
+	if G.held("down"): v.y += 1
+	cross += v.normalized() * 330.0 * delta
+	cross = cross.clamp(Vector2(30, 70), Vector2(610, 280))
+	spawn_t -= delta
+	if spawn_t <= 0.0:
+		spawn_t = randf_range(0.35, 0.75)
+		var row := randi() % RANGE_ROWS.size()
+		var from_left := randf() < 0.5
+		var r := randf()
+		var kind := "gummy" if r < 0.7 else ("sour" if r < 0.9 else "gold")
+		var spd := randf_range(70.0, 150.0) * (1.0 + (40.0 - time_left) / 60.0)
+		targets.append({"p": Vector2(-20.0 if from_left else 660.0, RANGE_ROWS[row]), "v": spd * (1.0 if from_left else -1.0), "kind": kind, "pop": 0.0})
+	for tg in targets.duplicate():
+		if float(tg["pop"]) > 0.0:
+			tg["pop"] = float(tg["pop"]) + delta
+			if float(tg["pop"]) > 0.35:
+				targets.erase(tg)
+			continue
+		tg["p"] = (tg["p"] as Vector2) + Vector2(float(tg["v"]) * delta, 0)
+		if (tg["p"] as Vector2).x < -40 or (tg["p"] as Vector2).x > 680:
+			targets.erase(tg)
+	for b in bubbles.duplicate():
+		b["t"] = float(b["t"]) + delta
+		if float(b["t"]) >= 0.12 and not bool(b["hit"]):
+			b["hit"] = true
+			_bubble_hits(b["to"])
+		if float(b["t"]) > 0.5:
+			bubbles.erase(b)
+	if G.take("ok"):
+		bubbles.append({"to": cross, "t": 0.0, "hit": false})
+		Sfx.play("pop", 1.2)
+	if time_left <= 0.0:
+		ending = true
+		t = 0.0
+
+
+func _bubble_hits(at: Vector2) -> void:
+	var rad := _gun_radius()
+	for tg in targets:
+		if float(tg["pop"]) > 0.0:
+			continue
+		if (tg["p"] as Vector2).distance_to(at) < rad + 14.0:
+			tg["pop"] = 0.01
+			match str(tg["kind"]):
+				"gummy":
+					score += 1
+					Sfx.play("coin")
+				"gold":
+					score += 3
+					Sfx.play("level")
+					_flash("GOLD! +3", Color("ffe066"))
+				"sour":
+					score = maxi(0, score - 2)
+					shake_t = 0.3
+					Sfx.play("hurt")
+					_flash("SOUR! -2", Color("8ef04a"))
+
+
+func _draw_range() -> void:
+	var off := Vector2(randf_range(-4, 4), 0) if shake_t > 0.0 else Vector2.ZERO
+	draw_rect(Rect2(0, 30, 640, 330), Color("3a2238"))
+	for i in 16:
+		draw_rect(Rect2(i * 40, 30, 20, 26), Color("e8364f") if i % 2 == 0 else Color("fffaf0"))
+	for ry in RANGE_ROWS:
+		draw_rect(Rect2(Vector2(0, ry + 18) + off, Vector2(640, 6)), Color("8a5a3a"))
+	for tg in targets:
+		var p: Vector2 = tg["p"] + off
+		var kind := str(tg["kind"])
+		var pop := float(tg["pop"])
+		if pop > 0.0:
+			for k in 6:
+				var a := k * TAU / 6.0
+				draw_circle(p + Vector2(cos(a), sin(a)) * pop * 60.0, 4, Color("ff9ad0") if kind != "sour" else Color("8ef04a"))
+			continue
+		var tex: Texture2D = Art.tex.get("gummy" if kind != "sour" else "sour")
+		var mod := Color.WHITE if kind == "gummy" else (Color(1.6, 1.3, 0.4) if kind == "gold" else Color.WHITE)
+		draw_rect(Rect2(p + Vector2(-2, 0), Vector2(4, 22)), Color("5a3a2a"))
+		if tex:
+			draw_texture_rect(tex, Rect2(p - Vector2(16, 26), Vector2(32, 32)), false, mod)
+	for b in bubbles:
+		var bt := clampf(float(b["t"]) / 0.12, 0.0, 1.0)
+		var from := Vector2(320, 360)
+		var bp: Vector2 = from.lerp(b["to"], bt)
+		var rr := 6.0 + _gun_radius() * bt
+		if float(b["t"]) < 0.3:
+			draw_circle(bp, rr, Color(1.0, 0.6, 0.85, 0.55))
+			draw_arc(bp, rr, 0, TAU, 20, Color(1, 1, 1, 0.8), 2.0)
+	draw_arc(cross, _gun_radius(), 0, TAU, 24, Color("fffaf0"), 2.0)
+	draw_line(cross - Vector2(_gun_radius() + 6, 0), cross + Vector2(_gun_radius() + 6, 0), Color("ff5fa2"), 2.0)
+	draw_line(cross - Vector2(0, _gun_radius() + 6), cross + Vector2(0, _gun_radius() + 6), Color("ff5fa2"), 2.0)
+	Art.draw_text(self, Vector2(330, 8), "Time %d   Pops %d" % [int(ceilf(time_left)), score], Color("fffaf0"), 2)
+	draw_rect(Rect2(0, 322, 640, 38), Color(0.11, 0.08, 0.14, 0.85))
+	Art.draw_text_centered(self, 320, 334, "Arrows aim, Z shoots. Gummies +1, GOLD +3, SOUR -2!", Color("fffaf0"), 1)
+
+
+# ------------------------------------------------------------------ candy crazy
+func _process_rage(delta: float) -> void:
+	time_left -= delta
+	combo_t = maxf(0.0, combo_t - delta)
+	var cols := 4
+	if G.take("left"):
+		slot_sel = (slot_sel + slots.size() - 1) % slots.size()
+	if G.take("right"):
+		slot_sel = (slot_sel + 1) % slots.size()
+	if G.take("up"):
+		slot_sel = (slot_sel + slots.size() - cols) % slots.size()
+	if G.take("down"):
+		slot_sel = (slot_sel + cols) % slots.size()
+	for s2 in slots:
+		if float(s2["t"]) > 0.0:
+			s2["t"] = float(s2["t"]) - delta
+			if float(s2["t"]) <= 0.0:
+				s2["kind"] = RAGE_KINDS.pick_random()
+				s2["col"] = randi() % 5
+	if G.take("ok"):
+		var sl: Dictionary = slots[slot_sel]
+		if float(sl["t"]) <= 0.0:
+			sl["t"] = 1.1
+			smashed += 2 if combo_t > 0.0 else 1
+			combo_t = 0.6
+			Sfx.play("crash", randf_range(0.9, 1.3))
+			for k in 10:
+				bits.append({"p": sl["p"], "v": Vector2(randf_range(-160, 160), randf_range(-220, -40)), "life": 0.9, "c": randi() % 5})
+			if smashed % 10 == 0:
+				_flash("SMASH COMBO! %d" % smashed, Color("ff5fa2"))
+		else:
+			Sfx.play("blip")
+	for b in bits.duplicate():
+		b["life"] = float(b["life"]) - delta
+		b["v"] = (b["v"] as Vector2) + Vector2(0, 520.0 * delta)
+		b["p"] = (b["p"] as Vector2) + (b["v"] as Vector2) * delta
+		if float(b["life"]) <= 0.0:
+			bits.erase(b)
+	if time_left <= 0.0:
+		ending = true
+		t = 0.0
+
+
+func _draw_rage() -> void:
+	draw_rect(Rect2(0, 30, 640, 330), Color("2a1830"))
+	var cols := [Color("ff5f7a"), Color("ffd030"), Color("8ef04a"), Color("4aa8ff"), Color("ff9ad0")]
+	for r in 3:
+		draw_rect(Rect2(80, 132 + r * 80, 480, 8), Color("8a5a3a"))
+	for i in slots.size():
+		var sl: Dictionary = slots[i]
+		var p: Vector2 = sl["p"]
+		var col: Color = cols[int(sl["col"])]
+		if float(sl["t"]) <= 0.0:
+			match str(sl["kind"]):
+				"vase":
+					draw_circle(p + Vector2(0, 8), 18, col)
+					draw_rect(Rect2(p + Vector2(-7, -18), Vector2(14, 12)), col.darkened(0.2))
+					draw_circle(p + Vector2(-6, 2), 4, Color(1, 1, 1, 0.6))
+				"tv":
+					draw_rect(Rect2(p + Vector2(-24, -14), Vector2(48, 38)), Color("5a3420"))
+					draw_rect(Rect2(p + Vector2(-19, -9), Vector2(38, 26)), Color("7fd8ff"))
+				"lamp":
+					draw_rect(Rect2(p + Vector2(-2, -4), Vector2(4, 28)), Color("fffaf0"))
+					draw_circle(p + Vector2(0, -12), 14, col)
+					draw_arc(p + Vector2(0, -12), 8, 0, TAU * 0.8, 10, Color(1, 1, 1, 0.8), 3)
+				"cake":
+					draw_rect(Rect2(p + Vector2(-22, 0), Vector2(44, 24)), Color("fff0e0"))
+					draw_rect(Rect2(p + Vector2(-22, -4), Vector2(44, 8)), col)
+					draw_rect(Rect2(p + Vector2(-2, -16), Vector2(4, 12)), Color("ffe066"))
+				"jar":
+					draw_rect(Rect2(p + Vector2(-16, -16), Vector2(32, 40)), Color(0.8, 0.9, 1.0, 0.5))
+					for k in 6:
+						draw_circle(p + Vector2(-8 + (k % 3) * 8, 10 - int(k / 3) * 10), 4, cols[k % 5])
+		if i == slot_sel:
+			draw_rect(Rect2(p - Vector2(34, 32), Vector2(68, 64)), Color("ffe066"), false, 3.0)
+	for b in bits:
+		draw_rect(Rect2(b["p"], Vector2(5, 5)), cols[int(b["c"])])
+	Art.draw_text(self, Vector2(330, 8), "Time %d   Smashed %d" % [int(ceilf(time_left)), smashed], Color("fffaf0"), 2)
+	if combo_t > 0.0:
+		Art.draw_text_centered(self, 320, 300, "COMBO x2!", Color("ff5fa2"), 2, true)
+	Art.draw_text_centered(self, 320, 334, "Arrows pick, Z SMASHES! Smash fast for combos!", Color("fffaf0"), 1)
 
 
 # ------------------------------------------------------------------ lifeguard
@@ -766,11 +997,15 @@ func _draw_fish() -> void:
 func _draw() -> void:
 	if not active:
 		return
-	var bg := {"lifeguard": "4aa8e8", "sort": "5a3a2a", "brush": "ff8fa8", "math": "2f5a3a", "spell": "2f5a3a", "gym": "c87a4a", "catch": "3a3a48", "chef": "fff0f0", "race": "6cc26a", "fish": "4aa8e8"}
+	var bg := {"range": "3a2238", "rage": "2a1830", "lifeguard": "4aa8e8", "sort": "5a3a2a", "brush": "ff8fa8", "math": "2f5a3a", "spell": "2f5a3a", "gym": "c87a4a", "catch": "3a3a48", "chef": "fff0f0", "race": "6cc26a", "fish": "4aa8e8"}
 	draw_rect(Rect2(0, 0, 640, 360), Color("#" + bg.get(mode, "2a1830")))
 	draw_rect(Rect2(0, 0, 640, 30), Color(0.11, 0.08, 0.14, 0.9))
 	Art.draw_text(self, Vector2(12, 8), title, Color("ffe066"), 2)
 	match mode:
+		"range":
+			_draw_range()
+		"rage":
+			_draw_rage()
 		"lifeguard":
 			_draw_lifeguard()
 		"sort":
@@ -809,6 +1044,10 @@ func _draw() -> void:
 				line = "WINNER: %s!" % E.RACERS[params.get("winner", 0)]["name"]
 			"lifeguard":
 				line = "You saved %d swimmers!" % saved
+			"range":
+				line = "You popped %d points of targets!" % score
+			"rage":
+				line = "You SMASHED %d things!" % smashed
 			"sort":
 				line = "You shelved %d / 12 books correctly!" % score
 			"brush":

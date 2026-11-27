@@ -275,6 +275,7 @@ func _roster(r: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if not active:
 		return
+	tick_bubbles(delta)
 	# --- clock: the host's clock is the world's clock (keeps ticking during menus and battles)
 	net_clock += delta * G.MINUTES_PER_SECOND
 	if net_clock >= 1440.0:
@@ -292,7 +293,7 @@ func _process(delta: float) -> void:
 		_pos_t = 0.1
 		var w = G.world
 		_pos.rpc({"area": G.area, "x": w.pos.x, "y": w.pos.y, "dir": w.dir, "mv": w.moving, "drv": w.driving,
-			"look": G.player_look() if G.age > 0 else "player", "hat": str(G.xget("hat", "")), "car": int(G.car.get("armor", 1)), "cm": G.car_model(), "boat": Lake.boat_model() if Lake.boating else "",
+			"look": G.player_look() if G.age > 0 else "player", "hat": str(G.xget("hat", "")), "car": int(G.car.get("armor", 1)), "cm": G.car_model(), "boat": Lake.boat_model() if Lake.boating else "", "lk": Look.cfg(),
 			"mode": G.mode})
 	for id in remotes:
 		var r: Dictionary = remotes[id]
@@ -346,6 +347,8 @@ func _pos(p: Dictionary) -> void:
 		r["pos"] = tgt
 	r["target"] = tgt
 	r["name"] = roster[id]
+	r["id"] = id
+	r["lk"] = p.get("lk", {})
 	for k in ["area", "dir", "look", "hat", "mode", "cm", "boat"]:
 		r[k] = p.get(k, "")
 	r["moving"] = bool(p.get("mv", false))
@@ -866,6 +869,91 @@ func _battle_broadcast(bid: int) -> void:
 func _battle_state(st: Dictionary) -> void:
 	battles[int(st["bid"])] = st
 	_battle_update.emit(int(st["bid"]))
+
+
+# ================================================================== chat, emotes, gifts
+const EMOTES := ["<3", "Hi!", "!", "?", "HAHA", "Zzz", "GG", "Help!"]
+var bubbles := {}   # peer_id -> {"text", "t"}
+
+
+func say_chat(text: String) -> void:
+	text = text.strip_edges().substr(0, 40)
+	if text == "" or not active:
+		return
+	bubbles[my_id] = {"text": text, "t": 5.0}
+	_chat.rpc(text)
+
+
+@rpc("any_peer", "reliable")
+func _chat(text: String) -> void:
+	var id := _sender()
+	bubbles[id] = {"text": text.substr(0, 40), "t": 5.0}
+	if G.ui:
+		G.ui.toast("%s: %s" % [roster.get(id, "?"), text.substr(0, 40)], Color("7fd8ff"))
+
+
+func bubble_for(id: int) -> String:
+	var b: Dictionary = bubbles.get(id, {})
+	return str(b.get("text", "")) if float(b.get("t", 0.0)) > 0.0 else ""
+
+
+func tick_bubbles(delta: float) -> void:
+	for k in bubbles.keys():
+		bubbles[k]["t"] = float(bubbles[k]["t"]) - delta
+		if float(bubbles[k]["t"]) <= 0.0:
+			bubbles.erase(k)
+
+
+## Give coins or an item to another player.
+func gift(to_id: int, coins: int, item: String) -> bool:
+	if not roster.has(to_id) or to_id == my_id:
+		return false
+	if coins > 0:
+		if G.coins < coins:
+			return false
+		G.coins -= coins
+	if item != "":
+		if not G.has_item(item):
+			return false
+		G.use_item(item)
+	_gift.rpc_id(to_id, coins, item, my_name)
+	_send_record()
+	return true
+
+
+@rpc("any_peer", "reliable")
+func _gift(coins: int, item: String, from: String) -> void:
+	if coins > 0:
+		G.coins += coins
+	if item != "" and Data.ITEMS.has(item):
+		G.add_item(item)
+	Sfx.play("coin")
+	if G.ui:
+		G.ui.toast("%s gave you %s!" % [from, ("%d coins" % coins) if coins > 0 else Data.ITEMS.get(item, {}).get("name", item)], Color("8ef04a"))
+
+
+# ================================================================== world messages (admin)
+func broadcast_message(from: String, msg: String) -> void:
+	if is_host:
+		_world_msg.rpc(from, msg)
+	else:
+		_world_msg_req.rpc_id(1, from, msg)
+
+
+@rpc("any_peer", "reliable")
+func _world_msg_req(from: String, msg: String) -> void:
+	if is_host:
+		_world_msg.rpc(from, msg)
+		_world_msg(from, msg)
+
+
+@rpc("authority", "reliable")
+func _world_msg(from: String, msg: String) -> void:
+	if from == my_name:
+		return   # the sender already sees it
+	if G.ui:
+		G.ui.show_banner.call_deferred("MESSAGE FROM %s" % from.to_upper(), msg, Color("ffe066"), 4.0)
+		Sfx.play("bell", 1.5)
 
 
 # ================================================================== router port (UPnP)

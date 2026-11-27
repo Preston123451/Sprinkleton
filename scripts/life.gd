@@ -18,8 +18,12 @@ const HOMES := {
 		"desc": "A cozy home floating on Lake Lollipop! Comes with a fish cooler so you can sell your catch at home."},
 	"castle": {"name": "Cotton Candy Castle", "price": 4000, "rent": 180, "spot": Vector2i(4, 5), "tier": 6,
 		"desc": "THE dream home. A whole castle! Kart care every morning, and it rents for 180 a day if you ever move out."},
+	"gingerbread": {"name": "Gingerbread House", "price": 5000, "rent": 220, "spot": Vector2i(3, 4), "tier": 7,
+		"desc": "A real gingerbread house in Gingerbread Village! Smells amazing. Do NOT eat the walls."},
+	"snowglobe": {"name": "Snow Globe Cabin", "price": 9000, "rent": 320, "spot": Vector2i(3, 4), "tier": 8,
+		"desc": "A cozy cabin high in Peppermint Peaks. It snows inside a little. Magic!"},
 }
-const HOME_ORDER := ["cottage", "bungalow", "townhouse", "mansion", "loft", "houseboat", "castle"]
+const HOME_ORDER := ["cottage", "bungalow", "townhouse", "mansion", "loft", "houseboat", "castle", "gingerbread", "snowglobe"]
 const SHOP_COST := [0, 1500, 800, 1600, 3000]
 const SHOP_INCOME := [0, 60, 110, 180, 280]
 const SPRINKLE_SPOTS := [Vector2i(18, 14), Vector2i(30, 76), Vector2i(57, 82)]
@@ -156,7 +160,7 @@ func life_objective() -> String:
 		bits.append("Try: Gumdrop Bank (buy a business!)")
 	elif not G.flag("millionaire"):
 		bits.append("Million: %d%%" % int(E.cash_total() * 100.0 / E.MILLION))
-	return "  |  ".join(PackedStringArray(bits))
+	return "  -  ".join(PackedStringArray(bits))
 
 
 # ================================================================== NPC hooks
@@ -224,7 +228,7 @@ func t_principal() -> void:
 	var score: int = await G.main.play_mini(m)
 	var grade := G.grade_letter(score, 6)
 	var gain := score + (2 if grade == "A" else 0)
-	G.smarts += gain
+	G.add_smarts(gain)
 	G.bump("class")
 	G.set_flag("school_today")
 	G.clock += 180.0

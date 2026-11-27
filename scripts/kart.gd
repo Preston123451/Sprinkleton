@@ -1108,6 +1108,7 @@ func _enter_cup(c: int) -> void:
 		for p in order.size():
 			pts_tbl[order[p]] = int(pts_tbl[order[p]]) + POINTS[p]
 		_record_time(int(tracks[ri]), res)
+		Story2.contest("race", int(res["place"]))
 		G.bump("gp")
 		G.xset("gp_races", G.xint("gp_races") + 1)
 		if int(res["place"]) == 1:

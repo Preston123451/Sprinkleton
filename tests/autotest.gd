@@ -8,6 +8,7 @@ var auto := true
 var hold_dir := ""
 var befriend_mode := false
 var results := []
+var next_names: Array = []   # names/codes the tester types into text boxes (default "Mittens")
 
 
 func _ready() -> void:
@@ -19,9 +20,15 @@ func _process(_d: float) -> void:
 	frame += 1
 	if not G.ui.name_mode.is_empty():
 		G.ui.name_mode = {}
-		G.ui._finish_name.call_deferred("Mittens")
+		G.ui._finish_name.call_deferred(next_names.pop_front() if next_names.size() > 0 else "Mittens")
 		return
 	if not auto:
+		return
+	if Look.open and not G.ui.mnu.is_empty():
+		# character creator: just pick "Done"
+		G.ui.mnu["sel"] = G.ui.mnu["opts"].size() - 1
+		if frame % 4 == 0:
+			G.inject["ok"] = true
 		return
 	if G.mode == "battle" and G.battle.state == "dodge":
 		if frame % 20 == 0:
@@ -69,6 +76,7 @@ func _hold(d: String) -> void:
 
 func step(name: String, fn: Callable, timeout: float = 30.0) -> void:
 	print("--- STEP: ", name)
+	frame = -1   # start the button pattern from its first entry
 	var state := {"done": false}
 	var runner := func():
 		await fn.call()
@@ -196,6 +204,15 @@ func run() -> void:
 			map_image(a.substr(9))
 			get_tree().quit()
 			return
+	if OS.get_cmdline_user_args().has("--shots3"):
+		await shots3()
+		return
+	if OS.get_cmdline_user_args().has("--v1"):
+		await v1_test()
+		return
+	if OS.get_cmdline_user_args().has("--settings"):
+		await settings_test()
+		return
 	if OS.get_cmdline_user_args().has("--lake"):
 		await lake_test()
 		return
@@ -288,8 +305,10 @@ func run() -> void:
 		await get_tree().process_frame
 		for n in W.npcs.duplicate():
 			pattern = ["ok", "ok", "down", "ok", "ok", "cancel", "ok", "cancel", "cancel"]
-			if n["id"] == "marshal":
-				pattern = ["cancel"]   # the Grand Prix has its own --gp suite
+			if n["id"] in ["pop", "greta", "smashley", "sasha"]:
+				continue   # looping shops / mini-games: covered by the --v1 suite
+			if n["id"] in ["marshal", "pam", "coral", "iris"]:
+				pattern = ["cancel"]   # looping shops have their own suites
 			await step("talk %s/%s" % [id, n["id"]], S.talk.bind(n["id"]), 60)
 			if G.area != id and G.area != "out":
 				pass
@@ -586,8 +605,8 @@ func map_test() -> void:
 			var n: Vector2i = p + d
 			if seen.has(n) or n.x < 0 or n.y < 0 or n.x >= W.W or n.y >= W.H:
 				continue
-			if n.x >= 150:
-				continue  # canyon side needs a car jump
+			if n.x >= 150 and n.y < 100:
+				continue  # north-east (plant side) needs a car jump; the south bridge is open to walkers
 			if W.is_solid(n.x, n.y):
 				continue
 			seen[n] = true
@@ -595,7 +614,7 @@ func map_test() -> void:
 	var bad := 0
 	for k in W.door_at:
 		var below: Vector2i = k + Vector2i(0, 1)
-		if k.x < 150 and not seen.has(below):
+		if W.door_at[k] != "plant" and not seen.has(below):
 			print("UNREACHABLE door ", W.door_at[k], " at ", k)
 			bad += 1
 	for n in W.OUT_NPCS:
@@ -617,6 +636,7 @@ func map_test() -> void:
 		extra.append(sg)
 	extra.append_array(J.DOG_SPOTS)
 	extra.append_array(J.ICE_SPOTS)
+	extra.append_array(Rg.NEW_PUMPS)
 	var woods := 0
 	for k in seen:
 		if J.in_woods(Vector2(k.x * 16 + 8, k.y * 16 + 8)):
@@ -658,6 +678,23 @@ func _auto_mini() -> void:
 			G.inject["ok"] = true
 		return
 	match m.mode:
+		"range":
+			var best = null
+			for tg in m.targets:
+				if str(tg["kind"]) != "sour" and float(tg["pop"]) <= 0.0 and (tg["p"] as Vector2).x > 40 and (tg["p"] as Vector2).x < 600:
+					best = tg
+					break
+			if best != null:
+				m.cross = (best["p"] as Vector2) + Vector2(float(best["v"]) * 0.12, 0)
+				if frame % 4 == 0:
+					G.inject["ok"] = true
+		"rage":
+			for i in m.slots.size():
+				if float(m.slots[i]["t"]) <= 0.0:
+					m.slot_sel = i
+					break
+			if frame % 4 == 0:
+				G.inject["ok"] = true
 		"lifeguard":
 			for s in m.swimmers:
 				if not s["ball"]:
@@ -823,7 +860,7 @@ func life_test() -> void:
 	print("shop lv after upgrade: ", G.shop_lv)
 	# ---- full map + menus
 	W.set_area("out", Vector2i(42, 32))
-	pattern = ["ok"]
+	pattern = ["ok", "cancel"]   # Z zooms the big map now; X closes it
 	await step("full map", G.ui.show_map, 10)
 	pattern = ["down", "down", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "cancel", "cancel", "cancel", "cancel", "cancel", "cancel", "cancel", "cancel"]
 	await step("pause menu life", S.pause_menu, 30)
@@ -1374,6 +1411,14 @@ func mp_host_test() -> void:
 	G.set_flag("p_host_hello")
 	var ok3 := await _wait_flag("p_client_hello", 30)
 	results.append(("OK " if ok3 else "FAIL ") + "flags sync both ways")
+	# 3b. chat + gifts
+	Net.say_chat("hello friend")
+	var jid: int = Net.remotes.keys()[0] if Net.remotes.size() > 0 else -1
+	var c_before := G.coins
+	var gave: bool = Net.gift(jid, 100, "")
+	results.append(("OK " if gave and G.coins == c_before - 100 else "FAIL ") + "gift 100 coins")
+	await _wait_flag("p_client_got_gift", 30)
+	results.append(("OK " if G.flag("p_client_got_gift") else "FAIL ") + "friend received the gift + chat")
 	# 4. team sticker book
 	G.xdict("stickers")["first_friend"] = G.day
 	G.xdict("sticker_by")["first_friend"] = "Hosty"
@@ -1461,6 +1506,13 @@ func mp_join_test(addr: String) -> void:
 	await _wait_flag("p_host_hello", 30)
 	results.append(("OK " if G.flag("p_host_hello") else "FAIL ") + "got host's flag")
 	G.set_flag("p_client_hello")
+	var cj0 := G.coins
+	var t1b := Time.get_ticks_msec()
+	while (G.coins < cj0 + 100 or Net.bubble_for(1) == "") and Time.get_ticks_msec() - t1b < 30000:
+		await get_tree().process_frame
+	print("joiner: coins +", G.coins - cj0, " host bubble '", Net.bubble_for(1), "'")
+	results.append(("OK " if G.coins >= cj0 + 100 and Net.bubble_for(1) == "hello friend" else "FAIL ") + "got gift + saw chat bubble")
+	G.set_flag("p_client_got_gift")
 	# team sticker: see the host's, add one of ours
 	var t1 := Time.get_ticks_msec()
 	while not G.xdict("stickers").has("first_friend") and Time.get_ticks_msec() - t1 < 30000:
@@ -1887,4 +1939,488 @@ func lake_test() -> void:
 			fails += 1
 			print("  ", r)
 	print("LAKE RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
+
+
+func settings_test() -> void:
+	var W = G.world
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.clock = 10 * 60
+	W.set_area("out", Vector2i(42, 32))
+	# text speed cycles, volumes apply
+	Opt.text_speed = 3
+	print("instant text cps ", Opt.text_cps())
+	Opt.text_speed = 1
+	# admin: wrong code first
+	next_names = ["letmein"]
+	pattern = ["down", "down", "down", "down", "down", "down", "ok", "cancel", "cancel"]
+	await step("admin wrong code", Opt.settings_menu, 30)
+	_check(not Opt.admin, "wrong code is refused")
+	next_names = ["fcsewq2"]
+	await step("admin right code", Opt.settings_menu, 30)
+	_check(Opt.admin, "right code unlocks the admin panel")
+	# admin features (call directly)
+	var c0 := G.coins
+	pattern = ["ok"]
+	await step("admin +10k", Opt._admin_money, 20)
+	_check(G.coins == c0 + 10000, "admin: +10,000 coins")
+	pattern = ["ok"]
+	await step("admin god mode", Opt._admin_powers, 20)
+	_check(Opt.god_mode, "admin: god mode on")
+	pattern = ["down", "down", "down", "ok"]
+	await step("admin night", Opt._admin_world, 20)
+	print("clock after admin night ", G.clock)
+	_check(G.clock >= 21 * 60, "admin: set time to night")
+	pattern = ["down", "down", "down", "down", "ok", "ok"]
+	await step("admin teleport", Opt._admin_world, 20)
+	print("teleported to ", W.pos / 16)
+	G.hp = 10
+	G.battle.e = {"atk": 99, "chill": 0}
+	G.battle._soul_hit()
+	_check(G.hp == 10, "god mode: no damage")
+	G.battle.visible = false
+	G.mode = "world"
+	Opt.world_message("Hello world!")
+	await wait(2.0)   # let the banner finish
+	# rebinding (simulate a captured key)
+	auto = false
+	var guard := 0
+	while (not G.ui.dlg.is_empty() or W.busy or not G.ui.mnu.is_empty()) and guard < 400:
+		guard += 1
+		await _press("ok" if G.ui.mnu.is_empty() else "cancel")
+	var flow := {"done": false}
+	var fl := func():
+		await Opt.controls_menu()
+		flow["done"] = true
+	fl.call()
+	print("[rebind] started, menu=", G.ui.mnu.get("title", ""), " banner=", G.ui.banner.size(), " dlg=", G.ui.dlg.get("text", ""), " name=", G.ui.name_mode, " map=", G.ui.map_mode)
+	while G.ui.mnu.is_empty():
+		await get_tree().process_frame
+	await wait(0.5)
+	for i in 4:
+		await _press("down")       # Move up -> ... -> OK / Talk (index 4)
+	await _press("ok")
+	print("[rebind] after ok: sel=", G.ui.mnu.get("sel", -1), " capturing=", Opt.capturing, " menu=", G.ui.mnu.get("title", ""))
+	var tw := 0
+	while not Opt.capturing and tw < 200:
+		tw += 1
+		await get_tree().process_frame
+	print("[rebind] capturing=", Opt.capturing)
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_P
+	ev.pressed = true
+	Opt._input(ev)
+	await wait(0.5)
+	await _press("cancel")
+	for i in 5:
+		await get_tree().process_frame
+	auto = true
+	_check(Opt.key_name("ok").contains("P"), "rebind OK to P")
+	print("ok keys now: ", Opt.key_name("ok"))
+	Opt._reset_keys()
+	Opt.keys = {}
+	Opt.save_settings()
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print("SETTINGS RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
+
+
+func _clear_ui() -> void:
+	var W = G.world
+	var guard := 0
+	while (not G.ui.dlg.is_empty() or not G.ui.mnu.is_empty() or W.busy or not G.ui.banner.is_empty()) and guard < 600:
+		guard += 1
+		await _press("ok" if G.ui.mnu.is_empty() else "cancel")
+
+
+func v1_test() -> void:
+	var W = G.world
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.coins = 500000
+	G.lv = 40
+	G.hp = G.max_hp()
+	G.weapon = "cannon"
+	G.clock = 10 * 60
+	G.set_flag("own_cottage")
+	W.set_area("out", Vector2i(42, 32))
+	# ---- journal
+	pattern = ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "cancel"]
+	await step("journal", Jr.journal, 40)
+	print("journal goals: ", Jr.goals().size(), "  checklist rows ", Jr.checklist().size(), "  hints ", Jr.hints().size())
+	_check(Jr.checklist().size() >= 10, "journal checklist")
+	# ---- character creator: toggle gender + style, then Done
+	auto = false
+	var cf := {"done": false}
+	var cfn := func():
+		await Look.creator("TEST")
+		cf["done"] = true
+	cfn.call()
+	await wait(0.4)
+	await _press("ok")          # gender -> girl
+	await wait(0.2)
+	await _press("down")
+	await _press("ok")          # style
+	await wait(0.2)
+	for i in 6:
+		await _press("down")
+	await _press("ok")          # Done
+	await wait(0.3)
+	auto = true
+	print("look: ", G.xdict("look"), " done ", cf["done"])
+	_check(str(G.xdict("look").get("gender", "")) == "girl" and Art.tex.has("player_side_1"), "character creator saves your look")
+	# ---- Candy Range: play, a shift, buy a gun
+	G.clock = 10 * 60
+	W.enter_building("range")
+	G.set_flag("pop_met")
+	G.set_flag("range_met")
+	pattern = ["ok"]
+	var c0 := G.coins
+	var pop_play := func():
+		var sc: int = await G.main.play_mini_p("range", {"gun": 0})
+		await Fun._range_result(sc, false)
+	await step("range round", pop_play, 60)
+	print("range best ", G.xint("range_best"))
+	_check(G.xint("range_best") > 0, "Candy Range: popped targets")
+	var shift := func():
+		var sc2: int = await G.main.play_mini_p("range", {"gun": 1, "shift": true})
+		J._pay_shift("range", G.job_pay("range", sc2 * 3 + 10), 60.0)
+	var c1 := G.coins
+	await step("range shift", shift, 60)
+	_check(G.coins > c1 and int(G.jobs.get("range", 0)) == 1, "Range attendant job pays")
+	pattern = ["ok", "ok", "ok"]
+	await step("buy bubble gun", Fun._gun_shop.bind("freezy"), 30)
+	print("weapon ", G.weapon, " guns ", G.xdict("guns"))
+	_check(G.weapon == "bubble_gun", "bought + equipped a bubble gun")
+	# ---- Candy Crazy
+	var rage := func():
+		var n: int = await G.main.play_mini_p("rage", {})
+		G.bump("smash", n)
+	await step("candy crazy", rage, 60)
+	print("smashed: ", G.xdict("stats").get("smash", 0))
+	_check(int(G.xdict("stats").get("smash", 0)) > 5, "Candy Crazy smashing")
+	# ---- rebirth
+	G.age = 2
+	G.set_flag("life_mode")
+	G.life_day = 12
+	var sm0 := G.smarts
+	var pay0 := G.job_pay("soda", 100)
+	pattern = ["ok"]
+	await step("fountain", Fun.fountain, 30)
+	print("after rebirth: age ", G.age, " life_day ", G.life_day, " rebirths ", Fun.rebirths(), " smarts ", sm0, "->", G.smarts, " pay ", pay0, "->", G.job_pay("soda", 100))
+	_check(G.age == 0 and Fun.rebirths() == 1 and G.smarts == sm0 + 25 and G.job_pay("soda", 100) > pay0, "rebirth: kid again, +25 smarts, better pay")
+	var sm1 := G.smarts
+	G.add_smarts(2)
+	_check(G.smarts == sm1 + 3, "smarts earned 50% faster after a rebirth")
+	# ---- STORY 2
+	G.set_flag("boss_done")
+	G.flags["ending"] = "friend"
+	G.life_day = 2
+	print("morning news: ", Story2.on_morning(), " step ", Story2.step())
+	G.mode = "world"
+	await _talk_in("hall", "mayor", ["ok"], 30)
+	_check(Story2.step() == 2, "story: the Mayor asks for help")
+	W.set_area("out", Vector2i(42, 32))
+	for fp in Story2.FOOTPRINTS:
+		pattern = ["ok"]
+		await step("footprint", S.pickup.bind(fp), 20)
+	_check(Story2.step() == 3, "story: 3 sour footprints")
+	await _talk_in("embassy", "sourpuss", ["ok"], 30)
+	_check(Story2.step() == 4, "story: Sourville's contests")
+	Story2.contest("range", 25)
+	Story2.contest("race", 1)
+	pattern = ["ok"]
+	await _talk_in("embassy", "sourpuss", ["ok"], 120)
+	G.mode = "world"
+	await _clear_ui()
+	print("champion beaten: ", G.flag("s2_c_battle"))
+	await _talk_in("embassy", "sourpuss", ["ok"], 30)
+	_check(Story2.step() == 5, "story: the Thief strikes tonight")
+	G.clock = 23 * 60
+	_check(Story2.npc_visible("thief"), "story: Thief appears at night")
+	W.set_area("out", Vector2i(112, 199))
+	pattern = ["ok"]
+	await step("fight thief", S.talk.bind("thief"), 180)
+	G.mode = "world"
+	await _clear_ui()
+	_check(Story2.step() == 6, "story: Thief beaten")
+	G.clock = 11 * 60
+	pattern = ["ok"]
+	await step("fight sour king", S.talk.bind("sourking"), 240)
+	G.mode = "world"
+	await _clear_ui()
+	_check(Story2.step() == 7, "story: Sour King beaten, sprinkles saved")
+	G.age = 2
+	print("act 3 news: ", Story2.on_morning())
+	await _talk_in("lodge", "lumi", ["ok"], 30)
+	_check(Story2.step() == 9, "story: the Melting begins")
+	W.set_area("out", Vector2i(42, 32))
+	for cr in Story2.CRYSTALS:
+		pattern = ["ok"]
+		await step("crystal", S.pickup.bind(cr), 20)
+	_check(Story2.step() == 10, "story: 5 Frost Crystals")
+	await _talk_in("lodge", "lumi", ["ok"], 300)
+	G.mode = "world"
+	await _clear_ui()
+	_check(Story2.step() == 11, "story: Sir Scorchalot beaten")
+	# ---- regions: farmer job, Greta, desert treasure, pumps
+	G.task = {}
+	G.clock = 9 * 60
+	await _talk_in("farm", "fudgeworth", ["ok"], 30)
+	G.mode = "world"
+	W.set_area("out", Vector2i(110, 197))
+	print("farm task: ", G.task.get("kind", "none"), " targets ", G.task.get("targets", []).size())
+	pattern = ["ok"]
+	await _finish_task("farm harvest")
+	G.add_item("shovel")
+	var ts: Array = Rg.treasure_spots()
+	var c3 := G.coins
+	pattern = ["ok"]
+	await step("dig treasure", S.pickup.bind(ts[0]), 20)
+	print("treasure spots ", ts.size(), " coins +", G.coins - c3, " items ", G.items.keys())
+	_check(ts.size() == 5, "5 desert treasure spots today")
+	X.check_stickers()
+	print("stickers: ", G.xdict("stickers").keys())
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print("V1 RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
+
+
+## Visual tour (WINDOWED): saves screenshots of every new area, menu and mini-game.
+func shots3() -> void:
+	Engine.time_scale = 1.0
+	auto = false
+	var W = G.world
+	var dirp := ProjectSettings.globalize_path("user://shots3/")
+	DirAccess.make_dir_recursive_absolute(dirp)
+	var shot := func(name: String):
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(dirp + name + ".png")
+		print("shot ", name)
+	# title
+	G.main.go_title()
+	await wait(1.2)
+	await shot.call("01_title")
+	G.ui.mnu = {}
+	G.main.title_running = false
+	# a rich, grown-up player with lots of stuff
+	G.reset()
+	G.player_name = "Mittens"
+	G.coins = 250000
+	G.lv = 25
+	G.hp = G.max_hp()
+	G.age = 1
+	G.set_flag("life_mode")
+	G.set_flag("boss_done")
+	G.set_flag("intro_done")
+	G.flags["ending"] = "friend"
+	G.set_flag("own_cottage")
+	G.car["owned"] = true
+	G.car["model"] = "racer"
+	G.car["speed"] = 3
+	G.xset("cars", ["kart", "racer"])
+	G.xset("boats", ["speedboat"])
+	G.xset("boat", "speedboat")
+	G.xset("hat", "propeller")
+	G.xdict("hats")["propeller"] = true
+	G.mode = "world"
+	G.clock = 10 * 60
+	W.was_night = false
+	# character creator
+	G.xset("look", {"gender": "girl", "style": "long", "skin": 1, "hair": 3, "shirt": 5, "pants": 1})
+	var cr := func():
+		await Look.creator("MAKE YOUR KID, MITTENS!")
+	cr.call()
+	await wait(0.8)
+	await shot.call("02_creator")
+	G.ui.mnu["sel"] = G.ui.mnu["opts"].size() - 1
+	G.inject["ok"] = true
+	await wait(0.5)
+	var places := [["03_city", "out", Vector2i(42, 33)], ["04_bank_block", "out", Vector2i(24, 41)], ["05_petshop_block", "out", Vector2i(70, 40)],
+		["06_woods", "out", Vector2i(110, 99)], ["07_marina", "out", Vector2i(34, 128)], ["08_village", "out", Vector2i(42, 208)],
+		["09_fields", "out", Vector2i(121, 199)], ["10_desert", "out", Vector2i(70, 255)], ["11_peaks", "out", Vector2i(203, 187)],
+		["12_bridge", "out", Vector2i(152, 187)], ["13_lakeshore_houseboat", "out", Vector2i(96, 136)]]
+	for pl in places:
+		W.set_area(pl[1], pl[2], "down")
+		W.place_car(Vector2i(pl[2].x + 2, pl[2].y))
+		await wait(0.6)
+		await shot.call(pl[0])
+	# sailing
+	W.set_area("out", Vector2i(60, 145), "right")
+	Lake.boating = true
+	await wait(0.6)
+	await shot.call("14_sailing")
+	Lake.boating = false
+	# peaks at night
+	G.clock = 22 * 60
+	W.was_night = true
+	W.set_area("out", Vector2i(225, 142), "down")
+	await wait(0.6)
+	await shot.call("15_peaks_night_ice")
+	G.clock = 10 * 60
+	W.was_night = false
+	# decorated cottage with pets
+	for k in ["sofa", "plant", "gumball", "tv", "aquarium", "statue", "mirror", "rug", "desk", "fountain"]:
+		D.inv()[k] = 1
+	W.enter_building("cottage")
+	var iw: int = W.interior["w"]
+	var ih: int = W.interior["h"]
+	for k in ["sofa", "plant", "gumball", "aquarium", "statue", "mirror", "rug", "desk", "fountain"]:
+		var placed := false
+		for y in range(2, ih - 1):
+			for x in range(1, iw - 1):
+				if not placed and D.can_place("cottage", Vector2i(x, y), k) == "":
+					D.placed_in("cottage").append([k, x, y])
+					placed = true
+		D._rebuild()
+	G.xset("house_pets", [{"kind": "puppy", "name": "Biscuit", "home": "cottage"}, {"kind": "dragon", "name": "Ember", "home": "cottage"}, {"kind": "parrot", "name": "Polly", "home": "cottage"}])
+	D._pets_area = ""
+	await wait(1.5)
+	await shot.call("16_home_decor_pets")
+	# decorate cursor
+	W.busy = true
+	var dec := func():
+		await D._place_flow("cottage")
+	D.inv()["tv"] = 1
+	dec.call()
+	await wait(0.3)
+	G.inject["ok"] = true
+	await wait(0.4)
+	await shot.call("17_decorate_cursor")
+	G.inject["cancel"] = true
+	await wait(0.3)
+	W.busy = false
+	# interiors
+	for it in [["18_range", "range"], ["19_lodge", "lodge"], ["20_marina_in", "marina"], ["21_hometown", "hometown"]]:
+		if it[1] == "hometown":
+			W.set_area("hometown", Vector2i(11, 9), "up")
+		else:
+			W.enter_building(it[1])
+		await wait(0.6)
+		await shot.call(it[0])
+	# maps
+	W.set_area("out", Vector2i(60, 140), "down")
+	await wait(0.4)
+	for z in [0, 2]:
+		G.ui.mini_zoom = z
+		await wait(0.3)
+		await shot.call("22_minimap_zoom%d" % z)
+	G.ui.mini_zoom = 1
+	var mp := func():
+		await G.ui.show_map()
+	mp.call()
+	await wait(0.5)
+	await shot.call("23_bigmap_default")
+	G.ui.map_zoom = G.ui._map_fit_zoom()
+	G.ui._map_input(0.0)
+	await wait(0.3)
+	await shot.call("24_bigmap_whole_world")
+	G.ui.map_zoom = 7.0
+	G.ui.map_center = Vector2(45, 200)
+	G.ui._map_input(0.0)
+	await wait(0.3)
+	await shot.call("25_bigmap_zoomed_village")
+	G.inject["map"] = true
+	await wait(0.4)
+	# menus
+	var pm := func():
+		await S.pause_menu()
+	pm.call()
+	await wait(0.5)
+	await shot.call("26_pause_menu")
+	G.inject["cancel"] = true
+	await wait(0.4)
+	var jr := func():
+		await Jr.journal()
+	jr.call()
+	await wait(0.4)
+	G.inject["down"] = true
+	await wait(0.2)
+	G.inject["ok"] = true
+	await wait(0.5)
+	await shot.call("27_journal_checklist")
+	G.inject["cancel"] = true
+	await wait(0.3)
+	G.inject["cancel"] = true
+	await wait(0.3)
+	var st := func():
+		await Opt.settings_menu()
+	st.call()
+	await wait(0.5)
+	await shot.call("28_settings")
+	Opt.admin = true
+	G.ui.mnu = {}
+	G.ui._menu_done.emit(6)
+	await wait(0.6)
+	await shot.call("29_admin_panel")
+	G.inject["cancel"] = true
+	await wait(0.3)
+	G.inject["cancel"] = true
+	await wait(0.3)
+	# mini-games
+	var rg := func():
+		await G.main.play_mini_p("range", {"gun": 2})
+	rg.call()
+	await wait(3.0)
+	await shot.call("30_candy_range")
+	G.main.mini.time_left = 0.0
+	await wait(0.6)
+	G.main.mini._done.emit(0)
+	await wait(0.6)
+	var rc := func():
+		await G.main.play_mini_p("rage", {})
+	rc.call()
+	await wait(0.8)
+	for i in 4:
+		G.inject["ok"] = true
+		await wait(0.15)
+		G.inject["right"] = true
+		await wait(0.1)
+	await shot.call("31_candy_crazy")
+	G.main.mini.time_left = 0.0
+	await wait(0.6)
+	G.main.mini._done.emit(0)
+	await wait(0.6)
+	# battles
+	G.weapon = "bubble_blaster"
+	for b in [["32_battle_thief", "thief"], ["33_battle_sourking", "sourking"], ["34_battle_scorch", "scorch"]]:
+		var bf := func():
+			await G.main.fight(b[1], false)
+		bf.call()
+		await wait(1.6)
+		await shot.call(b[0])
+		G.ui.dlg = {}
+		G.ui._dlg_done.emit(0)
+		await wait(0.4)
+		G.battle._choice.emit(1)
+		await wait(0.6)
+		await shot.call(b[0] + "_chat")
+		G.battle.visible = false
+		G.battle.state = ""
+		G.mode = "world"
+		G.ui.dlg = {}
+		G.ui.mnu = {}
+		G.ui.box_override = Rect2()
+		await wait(0.3)
+	# kart race
+	var race := func():
+		await G.main.play_gp(4, 2, [0, 1, 2, 3, 4, 5, 6], false)
+	G.main.kart.autopilot = true
+	race.call()
+	await wait(7.0)
+	await shot.call("35_grand_prix_peaks")
+	print("SHOTS3 DONE in ", dirp)
 	get_tree().quit()

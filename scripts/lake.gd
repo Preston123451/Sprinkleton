@@ -66,6 +66,7 @@ func boat_model() -> String:
 func gen(w: Node, rng: RandomNumberGenerator) -> void:
 	var H: int = w.H
 	# meadow
+	H = Rg.SOUTH - 2   # the lake region ends at the tree belt above Gingerbread Village
 	for y in range(TOP, H):
 		for x in range(3, 149):
 			var r := rng.randf()
@@ -110,7 +111,7 @@ func gen(w: Node, rng: RandomNumberGenerator) -> void:
 			w.setT(x, y, w.TREE if rng.randf() < 0.7 else w.LOLLI_TREE)
 	for b in [[30, 128], [46, 128], [108, 126]]:
 		w.setT(b[0], b[1], w.BENCH)
-	w.fill(3, H - 2, 146, 2, w.TREE)
+	# (the tree belt below the lake is made by Rg.gen, with road gaps)
 
 
 # ================================================================== boats

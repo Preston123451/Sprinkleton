@@ -493,6 +493,63 @@ const PET_DRAGON := [
 	"....kk.kk...",
 ]
 
+const THIEF := [
+	"................",
+	"......kkkk......",
+	".....kHHHHk.....",
+	"....kHHHHHHk....",
+	"....kHkkkkHk....",
+	"....kkwkkwkk....",
+	"....kHkkkkHk....",
+	".....kHHHHk..kk.",
+	"....kHHHHHHkkyyk",
+	"...kHHHHHHHHkyyk",
+	"...kHkHHHHkHkyyk",
+	"....kHHHHHHk.kk.",
+	"....kHHkkHHk....",
+	"....kHk..kHk....",
+	"....kkk..kkk....",
+	"................",
+]
+
+const SOURKING := [
+	"....y..y..y.....",
+	"....yyyyyyy.....",
+	"....yryyyry.....",
+	"...kkkkkkkkk....",
+	"..kgggggggggk...",
+	".kgggwkggwkggk..",
+	".kgggkkggkkggk..",
+	".kggggggggggggk.",
+	".kgggkkkkkgggk..",
+	".kggggggggggggk.",
+	".kgYggYggYggYgk.",
+	"..kggggggggggk..",
+	"..kgggk..kgggk..",
+	"..kkkkk..kkkkk..",
+	"................",
+	"................",
+]
+
+const SCORCH := [
+	"......y.........",
+	".....yoy..y.....",
+	"....yooy.yoy....",
+	"...yoorroooy....",
+	"..yoorrrroooy...",
+	"..yorrwkrwkroy..",
+	"..yorrkkrkkroy..",
+	"..yorrrrrrrroy..",
+	"..yoorrkkkrrooy.",
+	"...yoorrrrrooy..",
+	"...yooooooooy...",
+	"....yoooooooy...",
+	".....yyyyyyy....",
+	"................",
+	"................",
+	"................",
+]
+
 const BASE_PAL := {
 	"k": "1d1424", "w": "fffaf0", "e": "1d1424", "b": "ff8fb0", "m": "8a3048",
 	"y": "ffe066", "c": "7fd8ff", "d": "6b6b7a", "B": "1d1424", "H": "3b2f6b", "r": "e8364f",
@@ -660,6 +717,71 @@ func _person_rows(dir: String, frame: int, look_mod: String = "") -> Array:
 	return rows
 
 
+## v1.0 character creator: rebuild player / player_teen / player_adult (with an optional name prefix
+## for other online players) from a look: gender, hairstyle, skin, hair, shirt, pants.
+func build_player(cfg: Dictionary, prefix: String) -> void:
+	var skin: String = Look.SKIN[clampi(int(cfg.get("skin", 0)), 0, Look.SKIN.size() - 1)]
+	var hair: String = Look.HAIR_COL[clampi(int(cfg.get("hair", 0)), 0, Look.HAIR_COL.size() - 1)]
+	var shirt: String = Look.CLOTH[clampi(int(cfg.get("shirt", 0)), 0, Look.CLOTH.size() - 1)]
+	var pants: String = Look.CLOTH[clampi(int(cfg.get("pants", 1)), 0, Look.CLOTH.size() - 1)]
+	var style := str(cfg.get("style", "short"))
+	var girl: bool = str(cfg.get("gender", "boy")) == "girl"
+	for look in ["player", "player_teen", "player_adult"]:
+		var pal: Dictionary = (PERSON_LOOKS[look] as Dictionary).duplicate()
+		pal["s"] = skin
+		pal["h"] = hair
+		if look == "player":
+			pal["c"] = shirt
+			pal["p"] = pants
+		elif look == "player_teen":
+			pal["c"] = shirt
+			pal["p"] = pants
+			pal["H"] = Look.CLOTH[(int(cfg.get("shirt", 0)) + 3) % Look.CLOTH.size()]
+		else:
+			pal["p"] = pants
+		for dir in ["down", "up", "side"]:
+			for f in 3:
+				var mod := "cap" if look == "player_teen" else ("tie" if look == "player_adult" else "")
+				var rows := _person_rows(dir, f, mod)
+				_style_rows(rows, dir, style, girl, mod == "cap")
+				tex["%s%s_%s_%d" % [prefix, look, dir, f]] = make_tex(rows, pal)
+		tex[prefix + look] = tex["%s%s_down_0" % [prefix, look]]
+
+
+func _style_rows(rows: Array, dir: String, style: String, girl: bool, capped: bool) -> void:
+	if not capped:
+		match style:
+			"long":
+				if dir == "down":
+					rows[4] = "..khhhsssshhhk.."
+					rows[5] = "..khsesssseshk.."
+					rows[6] = "..khsbssssbshk.."
+					rows[7] = "..khhkssmsskhhk."
+					rows[8] = "..khkcccccccckh."
+				elif dir == "side":
+					rows[7] = "..khhkssssssk..."
+					rows[8] = "..khhkccccccck.."
+				else:
+					rows[8] = "...khhhhhhhhk..."
+					rows[9] = "...khhhhhhhhk..."
+			"spiky":
+				rows[0] = "...k.k.kk.k.k..."
+				rows[1] = "...khkhkkhkhk..."
+				rows[2] = "...khhhhhhhhk..."
+			"curly":
+				rows[1] = "....khkhhkhk...."
+				rows[2] = "...khhhhhhhhk..."
+				rows[3] = "..khhhhhhhhhhk.."
+				if dir == "down":
+					rows[4] = "..khhhsssshhhk.."
+			"bun":
+				rows[0] = "......kkkk......"
+				rows[1] = ".....khhhhk....."
+				rows[2] = "....kkhhhhkk...."
+	if girl and dir != "up":
+		rows[12] = "..kcccccccccck.." if dir == "down" else "..kccccccccck..."
+
+
 func _build_sprites() -> void:
 	for look in PERSON_LOOKS:
 		var pal: Dictionary = PERSON_LOOKS[look]
@@ -699,6 +821,9 @@ func _build_sprites() -> void:
 	tex["pet_turtle"] = make_tex(PET_TURTLE, {"a": "5aa84a", "A": "2f6a2a", "b": "a8d878"})
 	tex["pet_parrot"] = make_tex(PET_PARROT, {"r": "e8364f", "g": "5ac85a", "b": "4aa8ff", "y": "ffd030"})
 	tex["pet_dragon"] = make_tex(PET_DRAGON, {"a": "ff8fc0", "A": "b36bc2"})
+	tex["thief"] = make_tex(THIEF, {"H": "3a2a5a", "y": "ff5fa2"})
+	tex["sourking"] = make_tex(SOURKING, {"g": "8ef04a", "Y": "e8ff4a", "y": "ffd030", "r": "e8364f"})
+	tex["scorch"] = make_tex(SCORCH, {"y": "ffd030", "o": "ff8f30", "r": "e8364f"})
 	# battle soul: a tiny gumdrop
 	tex["soul"] = make_tex([
 		"..kk..", ".kyyk.", "kywyyk", "kyyyyk", "kyyyyk", ".kkkk.",
@@ -1180,7 +1305,69 @@ func _build_tiles() -> void:
 	_rect(cool, 3, 6, 10, 2, Color("fffaf0"))
 	_rect(cool, 6, 9, 4, 2, Color("8fd8ff"))
 	tiles["cooler"] = _t(cool)
+	_build_region_tiles()
 	tiles["furni"] = _t(Image.create_empty(16, 16, false, Image.FORMAT_RGBA8))   # floor shows through; the decoration is drawn as a sprite
+
+
+func _build_region_tiles() -> void:
+	var snow := _img()
+	_noise(snow, Color("f4f8ff"), [Color("e8f0fa"), Color("ffffff"), Color("dfe8f4")], 0.2)
+	tiles["snow"] = _t(snow)
+	var ice := _img()
+	_noise(ice, Color("bfe8ff"), [Color("cff0ff"), Color("a8dcf8")], 0.15)
+	for i in 3:
+		_rect(ice, 2 + i * 5, 3 + i * 4, 5, 1, Color(1, 1, 1, 0.9))
+	tiles["ice"] = _t(ice)
+	var dune := _img()
+	_noise(dune, Color("9a6a3a"), [Color("8a5a2a"), Color("a87848"), Color("b08050")], 0.25)
+	_rect(dune, 1, 11, 6, 1, Color("7a4a22"))
+	_rect(dune, 9, 5, 5, 1, Color("7a4a22"))
+	tiles["dune"] = _t(dune)
+	var crop := _img()
+	_noise(crop, Color("8a5a3a"), [Color("7a4a2a")], 0.2)
+	for x in [2, 7, 12]:
+		_rect(crop, x, 6, 2, 8, Color("4a8a2a"))
+		_rect(crop, x - 1, 3, 4, 4, Color("ffd030") if x != 7 else Color("ff8f6a"))
+		crop.set_pixel(x, 3, Color("fffaf0"))
+	tiles["crop"] = _t(crop)
+	var cac := _img()
+	_noise(cac, Color("9a6a3a"), [Color("8a5a2a"), Color("a87848")], 0.25)
+	_rect(cac, 6, 2, 4, 13, Color("1d1424"))
+	_rect(cac, 2, 5, 3, 6, Color("1d1424"))
+	_rect(cac, 11, 4, 3, 5, Color("1d1424"))
+	_rect(cac, 2, 9, 5, 2, Color("1d1424"))
+	_rect(cac, 9, 7, 4, 2, Color("1d1424"))
+	for y in range(3, 14, 3):
+		cac.set_pixel(7, y, Color("d8283c"))
+	tiles["cactus"] = _t(cac)
+	var ct := _img()
+	_noise(ct, Color("f4f8ff"), [Color("e8f0fa"), Color("ffffff")], 0.2)
+	for i in 6:
+		_rect(ct, 7, 4 + i * 2, 3, 2, Color("e8364f") if i % 2 == 0 else Color("fffaf0"))
+	for i in 4:
+		_rect(ct, 4 + i * 2, 1, 2, 2, Color("e8364f") if i % 2 == 0 else Color("fffaf0"))
+	_rect(ct, 4, 3, 2, 3, Color("e8364f"))
+	_rect(ct, 6, 15, 5, 1, Color(0, 0, 0, 0.2))
+	tiles["cane_tree"] = _t(ct)
+	var sr := _img()
+	_noise(sr, Color("f4f8ff"), [Color("e8f0fa"), Color("ffffff")], 0.2)
+	for y in range(3, 15):
+		for x in range(1, 15):
+			var dd := Vector2((x - 7.5) / 6.5, (y - 9.0) / 5.8).length()
+			if dd < 1.0:
+				sr.set_pixel(x, y, Color("8a90a8") if dd > 0.75 else (Color("a8b0c4") if rng.randf() < 0.7 else Color("9aa2b8")))
+	for x in range(4, 12):
+		if Vector2((x - 7.5) / 6.5, (4 - 9.0) / 5.8).length() < 1.0:
+			sr.set_pixel(x, 4, Color("ffffff"))
+			sr.set_pixel(x, 5, Color("f4f8ff"))
+	tiles["snowrock"] = _t(sr)
+	# decorations
+	tex["fountain"] = make_tex(["................", "......kkkk......", ".....kccwck.....", "......kcck......", ".......kk.......",
+		"..kkkkkkkkkkkk..", ".kccccwccccccck.", "kcccwcccccwccccc", "kkkkkkkkkkkkkkkk", ".kmmmmmmmmmmmmk.", ".kmmmmmmmmmmmmk.",
+		"..kkkkkkkkkkkk..", "................", "................", "................", "................"], {"c": "7fd8ff", "m": "ff9ad0"})
+	tex["mirror"] = make_tex(["....kkkkkkkk....", "...kyyyyyyyyk...", "...kyccccccyk...", "...kycwcccccyk..", "...kyccwccccyk..",
+		"...kycccccccyk..", "...kycccccccyk..", "...kycccccccyk..", "...kycccccccyk..", "...kyyyyyyyyyk..", ".....kkyykk.....",
+		"......kyyk......", "......kyyk......", "....kkkkkkkk....", "................", "................"], {"c": "bfe8ff", "y": "ffd030"})
 
 
 func _build_nature_tiles(grass: Color, grass_v: Array) -> void:

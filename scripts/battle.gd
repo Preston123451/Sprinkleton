@@ -722,6 +722,8 @@ func _soul_hit() -> void:
 	var dmg := maxi(1, int(e["atk"]) - G.defense())
 	if shield or bubble:
 		dmg = int(ceil(dmg / 2.0))
+	if Opt.god_mode:
+		dmg = 0
 	G.hp = max(0, G.hp - dmg)
 	invuln = 0.8
 	Sfx.play("hurt")

@@ -1,7 +1,7 @@
 extends Node
 ## Global game state, input helper, and save/load. Autoloaded as "G".
 
-const VERSION := "0.9.1"
+const VERSION := "1.0.0"
 var SAVE_PATH := "user://sprinkleton_save.json"
 var BACKUP_PATH := "user://sprinkleton_save.bak.json"
 const DAY_START := 6 * 60        # 6:00 AM
@@ -23,12 +23,18 @@ const ACTIONS := {
 	"menu": [KEY_C, KEY_ESCAPE, KEY_TAB],
 	"car": [KEY_F, KEY_E],
 	"map": [KEY_M],
+	"zoom_in": [KEY_EQUAL, KEY_KP_ADD, KEY_PAGEUP],
+	"zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT, KEY_PAGEDOWN],
+	"chat": [KEY_T],
+	"emote": [KEY_Q],
 }
 const PAD := {
 	"up": [JOY_BUTTON_DPAD_UP], "down": [JOY_BUTTON_DPAD_DOWN],
 	"left": [JOY_BUTTON_DPAD_LEFT], "right": [JOY_BUTTON_DPAD_RIGHT],
 	"ok": [JOY_BUTTON_A], "cancel": [JOY_BUTTON_B],
 	"menu": [JOY_BUTTON_START], "car": [JOY_BUTTON_Y], "map": [JOY_BUTTON_BACK],
+	"zoom_in": [JOY_BUTTON_RIGHT_SHOULDER], "zoom_out": [JOY_BUTTON_LEFT_SHOULDER],
+	"chat": [], "emote": [JOY_BUTTON_LEFT_STICK],
 }
 var inp := {}
 var inject := {}   # used by the automated tester
@@ -574,7 +580,12 @@ func job_rank(id: String) -> int:
 const PAY_BOOST := 1.6   # v0.7: every job pays 60% more, and promotions are worth more
 
 func job_pay(id: String, base: int) -> int:
-	return int(round(base * PAY_BOOST * (1.0 + 0.2 * job_rank(id))))
+	return int(round(base * PAY_BOOST * (1.0 + 0.2 * job_rank(id)) * Fun.pay_mult()))
+
+
+## Smarts you earn (school, books, desks...). Rebirths make it grow faster.
+func add_smarts(n: int) -> void:
+	smarts += maxi(1, int(round(n * Fun.smarts_mult()))) if n > 0 else n
 
 
 func add_job_xp(id: String) -> void:

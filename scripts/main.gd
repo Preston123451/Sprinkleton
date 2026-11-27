@@ -88,7 +88,7 @@ func go_title() -> void:
 			ui.toast(updater.just_updated, Color("8ef04a"))
 		await updater.run_title_flow()
 	while true:
-		var opts := ["Single Player", "Multiplayer", "How to Play", "Music On/Off", "Quit"]
+		var opts := ["Single Player", "Multiplayer", "How to Play", "Settings", "Quit"]
 		ui.box_override = Rect2()
 		var i = await ui.menu("SPRINKLETON", opts, [], [], false, 0, 150.0)
 		var pick: String = opts[i]
@@ -107,8 +107,8 @@ func go_title() -> void:
 			await ui.say("", "Survive a few nights, collect 4 clues, and find out who's behind the Rumble. Your choices matter: be kind, or be... bonky.")
 			await ui.say("", "MULTIPLAYER: one friend hosts a world, everyone else joins with the host's address. Story, time and the Team Sticker Book are shared. Money, items, karts and homes are your own (but you can share a home!).")
 			await ui.say("", "Controls: Arrows/WASD move. Z = OK/talk. X = back/run. C = menu. F = hop in/out of your kart.")
-		elif pick == "Music On/Off":
-			Sfx.toggle_mute()
+		elif pick == "Settings":
+			await Opt.settings_menu()
 		elif pick == "Quit":
 			get_tree().quit()
 			return
@@ -258,6 +258,7 @@ func _enter_mp_world() -> void:
 	world.driving = false
 	Lake.boating = false
 	if Net.is_new_player():
+		await Look.creator("MAKE YOUR KID, %s!" % G.player_name.to_upper())
 		G.mode = "intro"
 		world.busy = true
 		await S.intro()
@@ -283,6 +284,7 @@ func new_game() -> void:
 	world.driving = false
 	var nm = await ui.enter_name()
 	G.player_name = nm
+	await Look.creator("MAKE YOUR KID, %s!" % str(nm).to_upper())
 	G.mode = "intro"
 	world.busy = true
 	await S.intro()
@@ -291,12 +293,24 @@ func new_game() -> void:
 
 
 func continue_game() -> void:
+	Look.apply()
 	await ui.fade_to(1.0, 0.3)
 	world.driving = false
 	Lake.boating = false
 	world.rumblers.clear()
 	world.set_area(G.area, Vector2i(int(G.px / 16), int(G.py / 16)), "down")
 	world.pos = Vector2(G.px, G.py)
+	# the map can change between versions: never start inside a tree / wall
+	var tp := Vector2i(int(G.px / 16), int(G.py / 16))
+	var safe: Vector2i = world.safe_tile(tp)
+	if safe != tp:
+		world.pos = Vector2(safe.x * 16 + 8, safe.y * 16 + 10)
+	if G.car["owned"] and G.car["area"] == "out":
+		var ctp := Vector2i(int(float(G.car["x"]) / 16), int(float(G.car["y"]) / 16))
+		var csafe: Vector2i = world.safe_tile(ctp, true)
+		if csafe != ctp:
+			G.car["x"] = csafe.x * 16 + 8.0
+			G.car["y"] = csafe.y * 16 + 10.0
 	G.mode = "world"
 	world.was_night = G.is_night()
 	world.refresh_npcs()
@@ -352,6 +366,16 @@ func play_mini(m: String) -> int:
 	G.mode = "mini"
 	Sfx.play_music("battle")
 	var r: int = await mini.run(m)
+	G.mode = "world"
+	world.update_music()
+	G.clear_input()
+	return r
+
+
+func play_mini_p(m: String, p: Dictionary) -> int:
+	G.mode = "mini"
+	Sfx.play_music("battle")
+	var r: int = await mini.run(m, p)
 	G.mode = "world"
 	world.update_music()
 	G.clear_input()

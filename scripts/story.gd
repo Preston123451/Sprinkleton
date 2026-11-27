@@ -33,6 +33,8 @@ func W() -> Node:
 
 # ================================================================== visibility / markers
 func npc_visible(id: String) -> bool:
+	if not Story2.npc_visible(id):
+		return false
 	match id:
 		"pip", "taffy", "choco", "fizz":
 			return not (id in G.party)
@@ -110,6 +112,8 @@ func objective() -> String:
 func pickups_visible() -> Array:
 	var out: Array = L.pickups_visible() if G.area == "out" else []
 	out.append_array(X.pickups_visible())
+	out.append_array(Rg.pickups_visible())
+	out.append_array(Story2.pickups_visible())
 	if not G.flag("wallet_taken") and not G.is_night() and G.area == "out":
 		out.append(WALLET_TILE)
 	return out
@@ -131,6 +135,10 @@ func pickup_tex(tp: Vector2i) -> String:
 
 
 func pickup(tp: Vector2i) -> void:
+	if await Story2.pickup(tp):
+		return
+	if await Rg.pickup(tp):
+		return
 	if await X.pickup(tp):
 		return
 	if await L.pickup(tp):
@@ -343,6 +351,9 @@ func t_deputy() -> void:
 
 # ------------------------------------------------------------------ City Hall
 func t_mayor() -> void:
+	if await Story2.mayor():
+		G.set_flag("met_mayor")
+		return
 	if not G.flag("met_mayor"):
 		G.set_flag("met_mayor")
 		await say("Mayor Mallow", "Ah! A visitor! Welcome, welcome to SPRINKLETON, the sweetest city in the world!", "mayor")
@@ -1175,8 +1186,8 @@ func tow() -> void:
 # ================================================================== pause menu
 func pause_menu() -> void:
 	while true:
-		var keys := ["items", "status", "life", "money", "stickers", "map", "wardrobe", "team", "clues", "kart", "save", "controls", "music", "quit"]
-		var names := ["Items", "Status", "My Life", "Money", "Sticker Book" if not Net.active else "Team Sticker Book", "Map", "Wardrobe", "Team & Friends", "Clues", "Kart", "Save Game", "Controls", "Music On/Off", "Quit to Title"]
+		var keys := ["journal", "items", "status", "life", "money", "stickers", "map", "wardrobe", "team", "clues", "kart", "save", "controls", "settings", "quit"]
+		var names := ["Journal", "Items", "Status", "My Life", "Money", "Sticker Book" if not Net.active else "Team Sticker Book", "Map", "Wardrobe", "Team & Friends", "Clues", "Kart", "Save Game", "Controls", "Settings", "Quit to Title"]
 		if D.can_decorate():
 			keys.insert(0, "decorate")
 			names.insert(0, "Decorate Home")
@@ -1189,6 +1200,8 @@ func pause_menu() -> void:
 		match keys[i]:
 			"online":
 				await online_info()
+			"journal":
+				await Jr.journal()
 			"decorate":
 				await D.decorate()
 				return
@@ -1264,8 +1277,8 @@ func pause_menu() -> void:
 			"controls":
 				await narrate("Move: Arrows / WASD    Talk / OK: Z or Enter    Back / Run: X or Shift\nMenu: C or Esc    Kart in/out: F    Map: M")
 				await narrate("In battle: Left/Right picks an action. On enemy turns, move your gumdrop to dodge candy! Hold X to move slowly.")
-			"music":
-				Sfx.toggle_mute()
+			"settings":
+				await Opt.settings_menu()
 			"quit":
 				var c: int = await ask("", "Quit to the title screen? (Unsaved progress is lost)" if not Net.active else ("Leave the game? (The world is saved%s)" % (" and your friends will be disconnected" if Net.is_host and Net.n_players() > 1 else "")), ["Stay", "Quit"])
 				if c == 1:
@@ -1281,7 +1294,7 @@ func life_status() -> void:
 	if not G.life_mode():
 		await narrate("Your life in Sprinkleton is just getting started. Beat the Candy Rumble to unlock Life Mode!")
 	else:
-		await narrate("%s  |  Life Day %d  |  Smarts %d  |  Diploma: %s\nGrow up: Teen at day %d, Adult at day %d" % [
+		await narrate("%s  -  Life Day %d  -  Smarts %d  -  Diploma: %s\nGrow up: Teen at day %d, Adult at day %d" % [
 			G.age_name(), G.life_day, G.smarts, "YES" if G.has_item("diploma") else "not yet", L.TEEN_DAY, L.ADULT_DAY])
 	await narrate("JOB RANKS: " + J.job_ranks_text() + "\nShop: " + ("Lv %d" % G.shop_lv if G.shop_lv > 0 else "none"))
 	await narrate("HOMES: " + (", ".join(PackedStringArray(homes)) if homes.size() > 0 else "none yet") + ("\nLiving in: %s" % L.HOMES[L.best_home()]["name"] if L.best_home() != "" else ""))
@@ -1337,7 +1350,41 @@ func online_info() -> void:
 		var ips: Array = Net.local_ips()
 		await narrate("Friends on your Wi-Fi join with: %s\n%s%s" % [", ".join(PackedStringArray(ips)) if ips.size() > 0 else "(no network found)",
 			Net.upnp_status, ("\nOver the internet: %s" % Net.public_ip) if Net.public_ip != "" else ""])
-	await narrate("Shared with everyone: story, clues, time, the Team Sticker Book. Yours alone: money, items, kart, smarts, age, jobs and homes (ask a friend to share theirs at Doughnut Homes!).")
+	if Net.n_players() > 1:
+		var c: int = await ask("", "Give a gift to a friend?", ["Give coins", "Give an item", "No thanks"])
+		if c == 0 or c == 1:
+			var ids := []
+			var nms := []
+			for id in Net.roster:
+				if id != Net.my_id:
+					ids.append(id)
+					nms.append(str(Net.roster[id]))
+			var who = await G.ui.menu("GIVE TO...", nms)
+			if who >= 0:
+				if c == 0:
+					var amts := [10, 50, 100, 500, 1000, 5000]
+					var labels := []
+					for a in amts:
+						labels.append("©%d" % a)
+					var ai = await G.ui.menu("HOW MANY COINS?", labels)
+					if ai >= 0 and Net.gift(ids[who], amts[ai], ""):
+						G.ui.toast("Sent %d coins to %s!" % [amts[ai], nms[who]], Color("8ef04a"))
+					elif ai >= 0:
+						G.ui.toast("Not enough coins!", Color("ff8f6a"))
+				else:
+					var items := []
+					var inames := []
+					for k in G.items:
+						if Data.ITEMS.get(k, {}).get("kind", "") != "key":
+							items.append(k)
+							inames.append(Data.ITEMS[k]["name"])
+					if items.is_empty():
+						await narrate("You don't have anything to give!")
+					else:
+						var ii = await G.ui.menu("GIVE WHICH ITEM?", inames)
+						if ii >= 0 and Net.gift(ids[who], 0, items[ii]):
+							G.ui.toast("Gave %s to %s!" % [inames[ii], nms[who]], Color("8ef04a"))
+	await narrate("Chat: press T to talk, Q for emotes. Shared with everyone: story, clues, time, the Team Sticker Book. Yours alone: money, items, kart, smarts, age, jobs and homes (ask a friend to share theirs at Doughnut Homes!).")
 
 
 func save_now() -> void:
@@ -1396,6 +1443,9 @@ func on_morning(slept: bool) -> void:
 		G.xset("weather", "")
 	G.day += 1
 	G.nights += 1
+	var s2_news := Story2.on_morning()
+	if s2_news != "":
+		morning_notes.append(s2_news)
 	G.shifts_today = 0
 	W().rumblers.clear()
 	if G.task.get("kind", "") in ["mail", "food", "taxi"]:

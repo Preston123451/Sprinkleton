@@ -23,6 +23,12 @@ J="*res://scripts/jobs.gd"
 Net="*res://scripts/net.gd"
 D="*res://scripts/decor.gd"
 Lake="*res://scripts/lake.gd"
+Opt="*res://scripts/settings.gd"
+Story2="*res://scripts/story2.gd"
+Jr="*res://scripts/journal.gd"
+Rg="*res://scripts/regions.gd"
+Fun="*res://scripts/fun.gd"
+Look="*res://scripts/look.gd"
 
 [display]
 
@@ -34,6 +40,8 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 
 [rendering]
+
+textures/vram_compression/import_etc2_astc=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

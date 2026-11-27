@@ -8,6 +8,10 @@ const WEAPONS := {
 	"yoyo": {"name": "Jawbreaker Yo-Yo", "atk": 7, "price": 150, "desc": "Walks the dog. Bonks the frog. ATK 7."},
 	"hammer": {"name": "Rock Candy Hammer", "atk": 11, "price": 300, "desc": "Sparkly and heavy. ATK 11."},
 	"cannon": {"name": "Cotton Candy Cannon", "atk": 16, "price": 520, "desc": "Fluffy artillery. ATK 16."},
+	# v1.0 bubble guns (sold at the Candy Range)
+	"bubble_gun": {"name": "Bubble Gun", "atk": 9, "price": 250, "desc": "Pew pew! Sticky gumball bubbles. ATK 9."},
+	"bubble_blaster": {"name": "Bubble Blaster", "atk": 15, "price": 700, "desc": "Rapid-fire bubbles! ATK 15."},
+	"mega_bubbler": {"name": "Mega Bubbler 3000", "atk": 22, "price": 2000, "desc": "Bubbles the size of a beach ball. ATK 22."},
 }
 const WEAPON_ORDER := ["licorice", "yoyo", "hammer", "cannon"]
 
@@ -190,6 +194,62 @@ const ENEMIES := {
 		"chill_text": "Pete looks ready to spill the beans.",
 		"friend_text": "Pete: 'Okay... okay. I'll tell you everything.'",
 		"bonk_text": "Pete tumbles away, dropping a crumpled note!",
+	},
+	"sour_champ": {
+		"name": "Sir Sourgrape", "sprite": "jelly", "hp": 70, "atk": 9, "coins": [80, 120],
+		"jolly_bonk": 25, "jolly_friend": 35, "patterns": ["homing", "sweep", "rain", "bounce"],
+		"intro": "SIR SOURGRAPE, CHAMPION OF SOURVILLE, puckers up! 'Prepare to be... SOURED!'",
+		"flavor": ["Sir Sourgrape flexes his grape muscles.", "Sir Sourgrape sucks on a lemon for strength.", "Sourville fans chant: 'PUCKER! PUCKER!'"],
+		"acts": [
+			{"name": "Compliment His Pucker", "text": "'That's the best pucker I've ever seen.' Sir Sourgrape blushes purple.", "chill": 30},
+			{"name": "Offer Something Sweet", "text": "You offer a gumdrop. He's never tasted sweet before! His eyes go WIDE.", "chill": 35},
+			{"name": "Talk About Grapes", "text": "You talk about grape juice. He gets a little emotional.", "chill": 25},
+		],
+		"chill_text": "Sir Sourgrape seems to like you, actually.",
+		"friend_text": "Sir Sourgrape: 'You fight well, sweet one. A draw... as friends!'",
+		"bonk_text": "Sir Sourgrape rolls away like a grape! The champion is beaten!",
+	},
+	"thief": {
+		"name": "The Sprinkle Thief", "sprite": "thief", "hp": 110, "atk": 10, "coins": [0, 0],
+		"jolly_bonk": 40, "jolly_friend": 55, "patterns": ["sweep", "homing", "rain", "spiral"],
+		"intro": "THE SPRINKLE THIEF swings a giant bag of stolen sprinkles!",
+		"flavor": ["The Thief is juggling three bags of sprinkles.", "The Thief whispers: 'The Sour King will be SO mad...'", "Sprinkles keep spilling out of the Thief's pockets."],
+		"acts": [
+			{"name": "Ask Why", "text": "'Why steal sprinkles?' The Thief looks down. 'Sourville doesn't HAVE any. It's so... gray there.'", "chill": 30},
+			{"name": "Share a Cupcake", "text": "You share a cupcake WITH sprinkles. The Thief's eyes fill with happy tears.", "chill": 40},
+			{"name": "Offer to Help", "text": "'We could share our sprinkles with Sourville!' The Thief lowers the bag.", "chill": 35},
+		],
+		"chill_text": "The Thief looks ready to give up the sprinkles.",
+		"friend_text": "",
+		"bonk_text": "",
+	},
+	"sourking": {
+		"name": "The Sour King", "sprite": "sourking", "hp": 260, "atk": 12, "coins": [0, 0],
+		"jolly_bonk": 90, "jolly_friend": 120, "patterns": ["spiral", "homing", "stripes", "sweep"],
+		"intro": "THE SOUR KING rises from his Sour Blimp throne! 'ALL WILL BE SOUR!'",
+		"flavor": ["The Sour King's crown is made of lemon drops.", "The Sour Blimp hums above the mountain.", "The Sour King mutters: 'Sprinkles... so... colorful... disgusting!'"],
+		"acts": [
+			{"name": "Offer Sprinkles", "text": "You hold out a handful of rainbow sprinkles. The Sour King... hesitates.", "chill": 25},
+			{"name": "Sweet and Sour Idea", "text": "'What if Sprinkleton AND Sourville were friends? Sweet AND sour!' He's thinking about it.", "chill": 30},
+			{"name": "Tell a Joke", "text": "Why did the lemon stop? It ran out of juice! The Sour King tries SO hard not to laugh.", "chill": 20},
+		],
+		"chill_text": "The Sour King's frown is... wobbling.",
+		"friend_text": "",
+		"bonk_text": "",
+	},
+	"scorch": {
+		"name": "Sir Scorchalot", "sprite": "scorch", "hp": 320, "atk": 13, "coins": [0, 0],
+		"jolly_bonk": 120, "jolly_friend": 150, "patterns": ["rain", "spiral", "homing", "canerain"],
+		"intro": "SIR SCORCHALOT blazes up the mountain! 'EVERYTHING... MUST... MELT!'",
+		"flavor": ["The snow around Sir Scorchalot turns into slush.", "The Frost Engine blasts icy wind. Sir Scorchalot sizzles!", "Sir Scorchalot is sweating. Is that possible? For fire?"],
+		"acts": [
+			{"name": "Roast a Marshmallow", "text": "You roast a marshmallow on Sir Scorchalot. It's PERFECT. He's... flattered.", "chill": 30},
+			{"name": "Ask Him to Chill", "text": "'Have you tried... chilling?' Sir Scorchalot has never been asked that.", "chill": 25},
+			{"name": "Offer Ice Cream", "text": "You offer him ice cream. It melts instantly. He looks sad. It's the thought that counts.", "chill": 30},
+		],
+		"chill_text": "Sir Scorchalot's flames are a cozy campfire glow now.",
+		"friend_text": "",
+		"bonk_text": "",
 	},
 	"cloud": {
 		"name": "Cotton Candy Cloud", "sprite": "cloud", "hp": 26, "atk": 5, "coins": [14, 20],

@@ -19,6 +19,9 @@ const JOB_LIST := [
 	["library", "Library Helper", "Bookworm Bo at the Library", 0],
 	["dentist", "Dentist Helper", "Dr. Floss at the Smile Clinic (Bay)", 0],
 	["ranger", "Park Ranger", "Ranger Rosie at the Ranger Station (Gumdrop Woods)", 0],
+	["farm", "Farmhand", "Farmer Fudgeworth at Frosting Farm (south)", 0],
+	["range", "Range Attendant", "Bubbles McPop at the Candy Range (Gingerbread Village)", 0],
+	["fisher", "Fisherman", "Old Man Pike at the Marina (open day AND night)", 0],
 	["chef", "Chef", "Chef Gumbo's kitchen", 1],
 	["taxi", "Taxi Driver", "Dispatcher Dot at the Taxi stand (needs a kart)", 1],
 	["lifeguard", "Lifeguard", "Coach Wave on the beach", 1],
@@ -145,6 +148,7 @@ func gen_paths(w: Node, rng: RandomNumberGenerator) -> void:
 				w.setT(x, y, w.SAND if y > 95 else w.GRASS)
 	for x in range(118, 123):
 		w.setT(x, 91, w.FALLS)
+		w.setT(x, 90, w.GRASS)   # a little ledge so you can walk up to the falls
 	for p in [Vector2i(117, 91), Vector2i(123, 91), Vector2i(116, 92), Vector2i(124, 92)]:
 		w.setT(p.x, p.y, w.ROCK)
 	# campsite
@@ -794,7 +798,7 @@ func t_bo() -> void:
 	var n: int = await G.main.play_mini("sort")
 	var pay := G.job_pay("library", n * 4 + 4)
 	_pay_shift("library", pay, 60.0)
-	G.smarts += 1 + int(n / 5)
+	G.add_smarts(1 + int(n / 5))
 	await say("Bookworm Bo", "You shelved %d books right! Here's %d coins. And you feel a little smarter. (Smarts +%d)" % [n, pay, 1 + int(n / 5)], look)
 
 
@@ -811,7 +815,7 @@ func _pay_shift(id: String, pay: int, minutes: float = 120.0) -> void:
 # ================================================================== task arrival / timeout
 func task_arrive(tp: Vector2i) -> bool:
 	var k: String = G.task.get("kind", "")
-	if not k in ["patrol", "garden", "dog", "icecream", "crystal", "paper"]:
+	if not k in ["patrol", "garden", "dog", "icecream", "crystal", "paper", "harvest"]:
 		return false
 	if k == "icecream" and not W().driving:
 		G.ui.toast("The customers want the ICE CREAM TRUCK! Come back in your kart.", Color("ff8f6a"))
@@ -841,11 +845,13 @@ func task_arrive(tp: Vector2i) -> bool:
 			G.ui.toast("CLINK! You chip off a big sugar crystal! (%d mined)" % done, Color("8fd8ff"))
 		"paper":
 			G.ui.toast("THWAP! Paper delivered. (%d/5)" % done, Color("fffaf0"))
+		"harvest":
+			G.ui.toast(["You pull up a giant candy-corn!", "A bundle of gumdrop beans!", "Sugar-snap peas, crunchy!"].pick_random() + " (%d/6)" % done, Color("ffe066"))
 	if not finished:
 		return true
 	var bonus := int(float(G.task.get("time", 0.0)) / 5.0)
-	var per: int = {"patrol": 16, "garden": 9, "dog": 16, "icecream": 20, "crystal": 30, "paper": 9}[k]
-	var job: String = {"patrol": "ranger", "garden": "garden", "dog": "dog", "icecream": "icecream", "crystal": "miner", "paper": "paper"}[k]
+	var per: int = {"patrol": 16, "garden": 9, "dog": 16, "icecream": 20, "crystal": 30, "paper": 9, "harvest": 12}[k]
+	var job: String = {"patrol": "ranger", "garden": "garden", "dog": "dog", "icecream": "icecream", "crystal": "miner", "paper": "paper", "harvest": "farm"}[k]
 	var pay := G.job_pay(job, per * done + bonus)
 	var early: bool = k == "paper" and bool(G.task.get("early", false))
 	if early:
@@ -860,15 +866,15 @@ func task_arrive(tp: Vector2i) -> bool:
 	X.check_stickers()
 	var end_line: String = {"patrol": "Patrol complete! The woods are spotless.", "garden": "Every flower is watered and happy!",
 		"dog": "Biscuit is happy and tired! Patty takes him home.", "icecream": "Route complete! Not a single cone melted.",
-		"crystal": "Miner Mo is thrilled with your crystals!", "paper": "Every paper delivered!"}[k]
+		"crystal": "Miner Mo is thrilled with your crystals!", "paper": "Every paper delivered!", "harvest": "Farmer Fudgeworth hoots: 'Best harvest all year!'"}[k]
 	await narrate("%s You earned %d coins (including a %d coin speed bonus)%s." % [end_line, pay, bonus, " and an early-bird bonus" if early else ""])
 	return true
 
 
 func task_timeout(k: String, done: int) -> bool:
-	if not k in ["patrol", "garden", "dog", "icecream", "crystal", "paper"]:
+	if not k in ["patrol", "garden", "dog", "icecream", "crystal", "paper", "harvest"]:
 		return false
-	var per: int = {"patrol": 8, "garden": 5, "dog": 8, "icecream": 10, "crystal": 15, "paper": 5}[k]
+	var per: int = {"patrol": 8, "garden": 5, "dog": 8, "icecream": 10, "crystal": 15, "paper": 5, "harvest": 6}[k]
 	var pay := done * per
 	G.coins += pay
 	await narrate("Time's up! You finished %d stop%s. (+%d coins) Try again tomorrow!" % [done, "" if done == 1 else "s", pay])

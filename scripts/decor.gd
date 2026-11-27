@@ -26,10 +26,12 @@ const FURNITURE := {
 	"marsh": {"name": "Marshmallow Sculpture", "price": 1500, "sprite": "marsh", "scale": 1.2, "tint": [1.2, 1.2, 1.25], "desc": "Very artsy. Very fluffy."},
 	"trophy": {"name": "Giant Gold Trophy", "price": 2000, "sprite": "trophy_1", "scale": 1.4, "desc": "You're a winner! It says so right there."},
 	"dino": {"name": "Mini Gummysaurus", "price": 5000, "sprite": "dino", "scale": 0.55, "desc": "A little skeleton model. RAWR (politely)."},
+	"mirror": {"name": "Magic Mirror", "price": 150, "sprite": "mirror", "scale": 1.0, "desc": "Change your look any time: hair, colors, everything!"},
+	"fountain": {"name": "Fountain of Youth", "price": 50000, "sprite": "fountain", "scale": 1.0, "desc": "Adults only: drink to be a KID again! Keep everything, earn Smarts faster, +25% job pay. Every time!"},
 	"statue": {"name": "Golden Grumblecane", "price": 8000, "sprite": "boss", "scale": 1.0, "tint": [1.6, 1.3, 0.45], "desc": "A solid-gold statue of everyone's favorite candy cane."},
 }
 const ORDER := ["plant", "rug", "table", "sofa", "shelf", "desk", "bed", "fridge", "tv", "candy_shelf", "gumball", "painting",
-	"stove", "soda", "arcade", "aquarium", "marsh", "trophy", "dino", "statue"]
+	"stove", "soda", "arcade", "aquarium", "mirror", "marsh", "trophy", "dino", "statue", "fountain"]
 
 var cursor_on := false
 var cursor := Vector2i.ZERO
@@ -354,8 +356,8 @@ func draw_cursor(w: Node2D, c: Vector2) -> void:
 	var pulse := 0.5 + 0.5 * sin(t * 8.0)
 	w.draw_rect(Rect2(sp - Vector2(2, 2), sz + Vector2(4, 4)), Color(1, 1, 1, 0.25 * pulse), false, 2.0)
 	var label := ("Place: " + str(FURNITURE[cursor_item]["name"])) if cursor_mode == "place" else "Pick up which piece?"
-	w.draw_rect(Rect2(0, 330, 640, 30), Color(0.11, 0.08, 0.14, 0.85))
-	Art.draw_text(w, Vector2(10, 338), label + "   Arrows: move   Z: OK   X: cancel", Color("fffaf0"), 1)
+	w.draw_rect(Rect2(0, 300, 640, 22), Color(0.11, 0.08, 0.14, 0.9))
+	Art.draw_text(w, Vector2(10, 307), label + "   Arrows: move   Z: OK   X: cancel", Color("fffaf0"), 1)
 
 
 # ================================================================== using furniture at home
@@ -373,7 +375,7 @@ func home_interact(key: String, tp: Vector2i) -> bool:
 				await narrate("You already studied here today. Your brain is full! Come back tomorrow.")
 				return true
 			used[day_key] = G.day
-			G.smarts += 1
+			G.add_smarts(1)
 			Sfx.play("level")
 			await narrate("You %s. Smarts +1! (Now %d)" % ["do some homework" if key == "desk" else "read a chapter of 'Sprinkles Through History'", G.smarts])
 			return true
@@ -410,6 +412,10 @@ func home_interact(key: String, tp: Vector2i) -> bool:
 		"furni":
 			var f: Dictionary = FURNITURE.get(item, {})
 			match item:
+				"fountain":
+					await Fun.fountain()
+				"mirror":
+					await Look.creator("MAGIC MIRROR")
 				"gumball":
 					if today:
 						await narrate("You already got today's gumball. Patience, sweet tooth.")

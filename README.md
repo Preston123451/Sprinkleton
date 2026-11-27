@@ -9,14 +9,17 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Windows:** download `Sprinkleton-v0.9.1-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Mac:** download `Sprinkleton-v1.0.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
+  first time (the game isn't signed by Apple, so a normal double-click is blocked once). Mac doesn't
+  auto-update yet: grab the new zip from this page when there's an update.
+- **Windows:** download `Sprinkleton-v1.0.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v0.9.1-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v1.0.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -42,7 +45,8 @@ Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and
 | Back / Run (hold) | X, Shift |
 | Menu | C, Esc |
 | Kart in / out | F |
-| Map | M |
+| Map | M  (+ / - to zoom) |
+| Chat / emote (online) | T / Q |
 Gamepads work too.
 
 ## How it works
@@ -101,6 +105,27 @@ Speedway racers.
 | Steer | Left / Right |
 | Use item | Z |
 | Sugar Boost | X |
+
+## v1.0: A MUCH bigger world, a new story, and lots more
+- **The map is 3x bigger.** New areas: **Gingerbread Village** (south of the lake), **Frosting Fields**
+  (a farm with a Farmhand job), the **Chocolate Desert** (dig up daily treasure with a shovel, find the
+  oasis), and the snowy **Peppermint Peaks** across the giant canyon bridge (Ski Lodge, frozen pond).
+  **More gas stations** everywhere.
+- **New story (after the Rumble):** Sourville sends the **Sprinkle Thief** to steal every sprinkle in
+  town. Follow the sour footprints, beat Sourville's contests, catch the Thief and face the **Sour King**.
+  Then, once you're an adult, **The Melting**: find 5 Frost Crystals and stop **Sir Scorchalot**.
+- **Candy Range:** a bubble-gun shooting gallery (pop gummies, avoid sours), a Range Attendant job, and
+  **bubble guns** you can use as weapons in battle.
+- **Candy Crazy:** a rage room. Smash candy vases, chocolate TVs and lollipop lamps!
+- **Character creator:** boy or girl, 5 hairstyles, skin / hair / shirt / pants colors. Change it later at
+  the **Sugar Salon** or with a **Magic Mirror** in your house.
+- **Rebirth:** the **Fountain of Youth** (50,000-coin house decoration) turns an adult back into a kid.
+  You keep everything, get +25 Smarts, earn Smarts 50% faster and +25% job pay for every rebirth.
+- **Journal** (Menu > Journal): what to do next, a checklist of everything to find, and hints.
+- **Zoomable maps:** + / - zooms the minimap; on the big map (M) arrows scroll and + / - (or Z) zoom.
+- **Settings:** music & sound volume, fullscreen, text speed, and key rebinding.
+- **Online:** chat (T), emotes (Q), and give coins or items to friends.
+- **New homes:** the Gingerbread House and the Snow Globe Cabin. **Mac version!**
 
 ## v0.9: Lake Lollipop, boats, house pets & going home
 - **Lake Lollipop**, a huge new lake south of Bubblegum Bay (take any bay road south), with islands,
@@ -173,7 +198,7 @@ Speedway racers.
 ## Developer notes
 - All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
 - The logo and app icon are generated too: `python3 tools/make_logo.py` (needs Pillow) rewrites `logo.png` and `icon.png`.
-- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--lake`, `--savecompat`;
+- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--lake`, `--settings`, `--v1`, `--savecompat`;
   multiplayer: run `-- --autotest --mp-host --mp-port=24611` and `-- --autotest --mp-join=127.0.0.1 --mp-port=24611` together;
   `--gpsim` prints a Grand Prix balance sweep).
   Tests use their own TEST_ONLY save file and never touch the real save.

@@ -4,8 +4,8 @@ extends Node2D
 const TS := 16
 const ZOOM := 2.0
 const VIEW := Vector2(320, 180)
-const W := 200
-const H := 176
+const W := 260
+const H := 280
 const CITY_EDGE := 96
 const FUEL_PER_TILE := 0.28
 
@@ -14,7 +14,8 @@ enum { GRASS, ROAD, SIDEWALK, WATER, TREE, BUSH, FLOWER, SAND, BRIDGE, BLDG, DOO
 	SHELF, TURRET, BUS_SIGN, DIRT, LOLLI_TREE, MINT_FENCE, CRYSTAL, TV, FRIDGE, ARCADE, TOOLS, CANDY_SHELF,
 	SODA_TABLE, FLOOR_TILE, FLOOR_METAL, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
 	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM,
-	TRAIL, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, STUMP, FURNI, COOLER }
+	TRAIL, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, STUMP, FURNI, COOLER,
+	SNOW, CROP, CACTUS, DUNE, CANE_TREE, ICE, SNOWROCK }
 
 const TILE_TEX := {
 	GRASS: "grass", ROAD: "road", SIDEWALK: "sidewalk", WATER: "water", TREE: "tree", BUSH: "bush",
@@ -29,11 +30,12 @@ const TILE_TEX := {
 	PAINTING: "painting", PEDESTAL: "pedestal", PLAQUE: "plaque", CASE: "case", AQUARIUM: "aquarium",
 	TRAIL: "trail", MUSHROOM: "mushroom", LOG: "log", CAMPFIRE: "campfire", BERRY: "berry", STAMP: "stamp",
 	TELESCOPE: "telescope", FALLS: "falls", STUMP: "stump", FURNI: "furni", COOLER: "cooler",
+	SNOW: "snow", CROP: "crop", CACTUS: "cactus", DUNE: "dune", CANE_TREE: "cane_tree", ICE: "ice", SNOWROCK: "snowrock",
 }
 const SOLID := [WATER, TREE, BUSH, BLDG, DOOR, FENCE, CANYON, GATE, WALL, COUNTER, ROCK, PUMP, BENCH, LAMP,
 	POT, BED, TABLE, SHELF, TURRET, BUS_SIGN, LOLLI_TREE, MINT_FENCE, CRYSTAL, TV, FRIDGE, ARCADE, TOOLS,
 	CANDY_SHELF, SODA_TABLE, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
-	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, FURNI, COOLER]
+	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, FURNI, COOLER, CACTUS, CANE_TREE, SNOWROCK]
 
 # Buildings: x,y = top-left tile, door at bottom-center.
 const BUILDINGS := [
@@ -78,6 +80,17 @@ const BUILDINGS := [
 	{"id": "petshop", "name": "PET PALACE", "x": 64, "y": 34, "w": 8, "h": 5, "roof": "ffb030", "wall": "fff8e8", "night": false},
 	{"id": "marina", "name": "LAKE LOLLIPOP MARINA", "x": 28, "y": 121, "w": 13, "h": 5, "roof": "4aa8ff", "wall": "f0f8ff", "night": true},
 	{"id": "houseboat", "name": "HOUSEBOAT", "x": 88, "y": 137, "w": 7, "h": 5, "roof": "ff8fb0", "wall": "fff0f6", "night": true},
+	# ---- v1.0: Gingerbread Village, Frosting Fields, Chocolate Desert, Peppermint Peaks
+	{"id": "range", "name": "CANDY RANGE", "x": 8, "y": 200, "w": 12, "h": 6, "roof": "e8364f", "wall": "f4d8a8", "night": false},
+	{"id": "crazy", "name": "CANDY CRAZY", "x": 36, "y": 200, "w": 12, "h": 6, "roof": "8a3ad8", "wall": "f4d8a8", "night": false},
+	{"id": "goods", "name": "GINGERBREAD GOODS", "x": 68, "y": 201, "w": 10, "h": 5, "roof": "c8954a", "wall": "f4d8a8", "night": false},
+	{"id": "salon", "name": "SUGAR SALON", "x": 8, "y": 226, "w": 9, "h": 5, "roof": "ff9ad0", "wall": "fff0f6", "night": false},
+	{"id": "gingerbread", "name": "GINGERBREAD HOUSE", "x": 36, "y": 224, "w": 10, "h": 7, "roof": "8a5a2a", "wall": "d8a060", "night": true},
+	{"id": "embassy", "name": "SOURVILLE EMBASSY", "x": 68, "y": 224, "w": 10, "h": 6, "roof": "8ef04a", "wall": "f0fff0", "night": false},
+	{"id": "farm", "name": "FROSTING FARM", "x": 104, "y": 189, "w": 12, "h": 7, "roof": "e8364f", "wall": "fff4e8", "night": false},
+	{"id": "outpost", "name": "DESERT OUTPOST", "x": 118, "y": 254, "w": 10, "h": 5, "roof": "c8954a", "wall": "fff0d8", "night": false},
+	{"id": "lodge", "name": "SKI LODGE", "x": 196, "y": 176, "w": 14, "h": 8, "roof": "8a3a2a", "wall": "f0e0d0", "night": true},
+	{"id": "snowglobe", "name": "SNOW GLOBE CABIN", "x": 224, "y": 192, "w": 8, "h": 5, "roof": "7fd8ff", "wall": "f4f8ff", "night": true},
 	{"id": "plant", "name": "PEPPERMINT PLANT", "x": 180, "y": 20, "w": 14, "h": 8, "roof": "e8364f", "wall": "f4f0f0", "night": true},
 ]
 
@@ -198,6 +211,36 @@ const INTERIORS := {
 		"obj": [[BED, 2, 2], [TV, 15, 2], [FRIDGE, 19, 2], [TABLE, 9, 5, 3, 1], [RUG, 8, 7, 5, 2], [SHELF, 5, 2], [POT, 1, 9], [POT, 20, 9],
 			[BENCH, 14, 6], [BENCH, 15, 6], [BOARD, 12, 2]],
 		"npc": [["mom", 10, 4, "mom", "Mom"], ["dad", 13, 5, "dad", "Dad"], ["sib", 4, 7, "sib", "Little Sib"]]},
+	"range": {"w": 16, "h": 9, "floor": FLOOR_METAL, "wall": WALL_DARK,
+		"obj": [[COUNTER, 2, 3, 12, 1], [BOARD, 4, 2], [BOARD, 8, 2], [BOARD, 12, 2], [BENCH, 2, 6], [BENCH, 13, 6]],
+		"npc": [["pop", 8, 5, "freezy", "Bubbles McPop"]]},
+	"crazy": {"w": 14, "h": 9, "floor": FLOOR, "wall": WALL,
+		"obj": [[CANDY_SHELF, 1, 2], [CANDY_SHELF, 12, 2], [TABLE, 3, 5], [TABLE, 10, 5], [RUG, 6, 3, 2, 3]],
+		"npc": [["smashley", 7, 2, "jock", "Smashley"]]},
+	"goods": {"w": 12, "h": 8, "floor": FLOOR, "wall": WALL,
+		"obj": [[COUNTER, 3, 3, 6, 1], [CANDY_SHELF, 1, 2], [CANDY_SHELF, 10, 2], [SHELF, 1, 5], [SHELF, 10, 5]],
+		"npc": [["greta", 6, 2, "lady", "Gingerbread Greta"]]},
+	"salon": {"w": 12, "h": 8, "floor": FLOOR_TILE, "wall": WALL,
+		"obj": [[PAINTING, 3, 2], [PAINTING, 8, 2], [BENCH, 2, 5], [BENCH, 9, 5], [POT, 10, 2]],
+		"npc": [["sasha", 6, 3, "iris", "Stylist Sasha"]]},
+	"gingerbread": {"w": 12, "h": 8, "floor": FLOOR, "wall": WALL,
+		"obj": [[BED, 2, 2], [TV, 9, 2], [RUG, 5, 4, 2, 2], [FRIDGE, 6, 2], [POT, 10, 5]],
+		"npc": []},
+	"embassy": {"w": 12, "h": 8, "floor": FLOOR_TILE, "wall": WALL,
+		"obj": [[COUNTER, 3, 3, 6, 1], [POT, 1, 2], [POT, 10, 2], [PAINTING, 5, 2]],
+		"npc": [["sourpuss", 6, 2, "sour", "Ambassador Sourpuss"]]},
+	"farm": {"w": 14, "h": 8, "floor": FLOOR, "wall": WALL,
+		"obj": [[TOOLS, 1, 2], [TOOLS, 2, 2], [TABLE, 10, 3], [BENCH, 4, 5], [POT, 12, 5], [RUG, 6, 4, 2, 2]],
+		"npc": [["fudgeworth", 7, 2, "gardener", "Farmer Fudgeworth"]]},
+	"outpost": {"w": 12, "h": 8, "floor": FLOOR, "wall": WALL,
+		"obj": [[COUNTER, 3, 3, 6, 1], [SHELF, 1, 2], [POT, 10, 2], [TABLE, 9, 5]],
+		"npc": [["dusty", 6, 2, "miner", "Desert Dusty"]]},
+	"lodge": {"w": 16, "h": 9, "floor": FLOOR, "wall": WALL_DARK,
+		"obj": [[COUNTER, 2, 3, 5, 1], [BED, 10, 2], [BED, 12, 2], [BED, 14, 2], [RUG, 6, 5, 4, 2], [TABLE, 3, 6], [POT, 1, 7]],
+		"npc": [["lumi", 4, 2, "lady", "Lodge Keeper Lumi"]]},
+	"snowglobe": {"w": 12, "h": 8, "floor": FLOOR_TILE, "wall": WALL,
+		"obj": [[BED, 2, 2], [TV, 9, 2], [RUG, 5, 4, 2, 2], [FRIDGE, 6, 2], [POT, 10, 5]],
+		"npc": []},
 	"grandma": {"w": 12, "h": 8, "floor": FLOOR, "wall": WALL,
 		"obj": [[BED, 9, 2], [RUG, 4, 4, 3, 2], [POT, 1, 2], [TABLE, 5, 2]],
 		"npc": [["grandma_in", 3, 3, "grandma", "Grandma Fudge"]]},
@@ -223,6 +266,11 @@ const OUT_NPCS := [
 	["mo", 112, 36, "miner", "Miner Mo", "day"],
 	["birder", 128, 75, "hiker", "Birdwatcher Bree", "day"],
 	["camper", 133, 104, "kid1", "Camper Cam", "day"],
+	["villager", 50, 190, "kid1", "Gingerbread Villager", "day"],
+	["skier", 214, 166, "hiker", "Skier Sky", "day"],
+	["camel", 84, 262, "marsh", "Caramel Camel", "day"],
+	["thief", 112, 197, "thief", "???", "any"],
+	["sourking", 232, 118, "sourking", "The Sour King", "any"],
 ]
 
 const TURRETS := [Vector2i(175, 26), Vector2i(178, 35), Vector2i(183, 33), Vector2i(189, 34), Vector2i(176, 22), Vector2i(195, 31)]
@@ -394,6 +442,7 @@ func _gen_map() -> void:
 	# v0.5: greenway + woods + trails
 	J.gen_paths(self, rng)
 	Lake.gen(self, rng)
+	Rg.gen(self, rng)
 	# buildings
 	for b in BUILDINGS:
 		fill(b["x"], b["y"], b["w"], b["h"], BLDG)
@@ -442,6 +491,7 @@ const MINI_COLORS := {
 	GATE: "5a5a6a", LOT: "6a6678", PATH: "e8c890", HIGHWAY: "3a3648", ROCK: "8a7a8a", PUMP: "e8364f",
 	TRAIL: "d8b078", MUSHROOM: "e8364f", LOG: "8a5a3a", CAMPFIRE: "ffb030", BERRY: "6a3aa8", STAMP: "ffe066",
 	TELESCOPE: "3a3a48", FALLS: "c8f0ff", STUMP: "a07040",
+	SNOW: "f4f8ff", CROP: "e8c04a", CACTUS: "3a2a3a", DUNE: "9a6a3a", CANE_TREE: "e8364f", ICE: "bfe8ff", SNOWROCK: "a8b0c0",
 	DIRT: "c8a070", LOLLI_TREE: "ff5fa2", MINT_FENCE: "e8364f", CRYSTAL: "8fd8ff", TURRET: "ffffff",
 }
 
@@ -563,6 +613,31 @@ func _gen_door_paths() -> void:
 			c = prev[c]
 		if T(start.x, start.y) != BRIDGE:
 			setT(start.x, start.y, PATH)
+
+
+## Nearest open tile (not solid, not water) to tp, searching outward. Used so a save from an older
+## version (when the map was different) never leaves you stuck inside a tree or a wall.
+func safe_tile(tp: Vector2i, outdoors: bool = false) -> Vector2i:
+	var ok := func(p: Vector2i) -> bool:
+		if outdoors:
+			var tt := T(p.x, p.y)
+			return not (tt in SOLID) and tt != WATER and tt != CANYON
+		return not is_solid(p.x, p.y) and tile_at(p.x, p.y) != WATER and tile_at(p.x, p.y) != CANYON
+	if ok.call(tp):
+		return tp
+	var seen := {tp: true}
+	var q := [tp]
+	while q.size() > 0 and seen.size() < 6000:
+		var p: Vector2i = q.pop_front()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = p + d
+			if seen.has(n) or n.x < 1 or n.y < 1 or n.x >= W - 1 or n.y >= H - 1:
+				continue
+			seen[n] = true
+			if ok.call(n):
+				return n
+			q.append(n)
+	return Vector2i(42, 32)
 
 
 func _near_any(x: int, y: int, kinds: Array, r: int) -> bool:
@@ -735,6 +810,12 @@ func _process(delta: float) -> void:
 	if G.take("map"):
 		run(G.ui.show_map)
 		return
+	if Net.active and G.take("chat"):
+		run(_chat_prompt)
+		return
+	if Net.active and G.take("emote"):
+		run(_emote_menu)
+		return
 	if G.take("car"):
 		_toggle_car()
 		return
@@ -804,6 +885,8 @@ func _move(delta: float) -> void:
 			G.car["flip"] = v.x < 0
 	elif G.held("cancel"):
 		speed = 108.0
+	if Opt.super_speed:
+		speed *= 2.5
 	if not moving:
 		return
 	var step := v.normalized() * speed * delta
@@ -1295,7 +1378,7 @@ func _turret_hit() -> void:
 			G.ui.toast("Peppermint blast! Your kart is BUSTED!", Color("ff6a6a"))
 		else:
 			G.ui.toast("Peppermint hit! (-%d kart HP)" % dmg, Color("ffb0b0"))
-	else:
+	elif not Opt.god_mode:
 		G.hp -= 4
 		Sfx.play("hurt")
 		if G.hp <= 0:
@@ -1419,6 +1502,7 @@ func _draw() -> void:
 			var sy := fmod(i * 53.7 + t * (140.0 + (i % 5) * 20.0), 380.0) - 10.0
 			draw_rect(Rect2(sx, sy, 2, 6), cols[i % cols.size()])
 	J.draw_overlay(self, c)
+	Story2.draw_overlay(self)
 	D.draw_cursor(self, c)
 	# night overlay
 	if G.is_night() and not in_interior():
@@ -1574,6 +1658,8 @@ func _walk_frame(at: float, mov: bool) -> int:
 
 
 func _draw_player(c: Vector2) -> void:
+	if Net.active:
+		_draw_bubble(to_screen(pos, c), Net.bubble_for(Net.my_id), -44.0)
 	if Lake.boating:
 		_draw_boat(pos, c, Lake.boat_model(), G.player_look(), moving)
 		return
@@ -1585,7 +1671,7 @@ func _draw_player(c: Vector2) -> void:
 	var mod := Color.WHITE
 	if hit_cooldown > 0 and int(hit_cooldown * 10) % 2 == 0:
 		mod = Color(1, 1, 1, 0.5)
-	_draw_sprite(sk[0], sk[1], pos, c, 1.0, mod)
+	_draw_sprite(sk[0], sk[1], pos, c, 2.0 if Opt.giant else 1.0, mod)
 	var hat := str(G.xget("hat", ""))
 	if hat != "" and Art.tex.has("hat_" + hat):
 		var ht: Texture2D = Art.tex["hat_" + hat]
@@ -1609,8 +1695,30 @@ func _draw_boat(p: Vector2, c: Vector2, model: String, look: String, mv: bool) -
 			draw_arc(sp + Vector2(0, 6), 10 + a * 18, 0.2, PI - 0.2, 10, Color(1, 1, 1, 0.45 * (1.0 - a)), 2.0)
 	var sk := _sprite_key(look, "down", 0)
 	if model != "sub":
-		_draw_sprite(sk[0], false, p + Vector2(0, -6 + bob), c, 0.9)
-	_draw_sprite(key, dir == "left", p + Vector2(0, 4 + bob), c)
+		_draw_sprite(sk[0], false, p + Vector2(0, -2 + bob), c, 0.9)
+	_draw_sprite(key, dir == "left", p + Vector2(0, 10 + bob), c, 1.5)
+
+
+func _chat_prompt() -> void:
+	var txt: String = await G.ui.enter_name("Say something:", 40)
+	Net.say_chat(txt)
+
+
+func _emote_menu() -> void:
+	var i = await G.ui.menu("EMOTE", Net.EMOTES)
+	if i >= 0:
+		Net.say_chat(Net.EMOTES[i])
+
+
+func _draw_bubble(sp: Vector2, text: String, y: float) -> void:
+	if text == "":
+		return
+	var tw := Art.text_width(text, 1)
+	var r := Rect2(sp + Vector2(-tw / 2.0 - 5, y - 16), Vector2(tw + 10, 14))
+	draw_rect(r.grow(1), Color("1d1424"))
+	draw_rect(r, Color("fffaf0"))
+	draw_colored_polygon(PackedVector2Array([sp + Vector2(-4, y - 2), sp + Vector2(4, y - 2), sp + Vector2(0, y + 4)]), Color("fffaf0"))
+	Art.draw_text(self, r.position + Vector2(5, 3), text, Color("1d1424"), 1)
 
 
 ## Another online player (drawn with their name above them).
@@ -1628,7 +1736,8 @@ func _draw_remote(r: Dictionary, c: Vector2) -> void:
 		head_y = -44.0
 	else:
 		var f := _walk_frame(t + float(hash(str(r.get("name", "")))) * 0.001, bool(r.get("moving", false)))
-		var sk := _sprite_key(str(r.get("look", "player")), str(r.get("dir", "down")), f)
+		var pre := Look.remote_prefix(int(r.get("id", 0)), r.get("lk", {}))
+		var sk := _sprite_key(pre + str(r.get("look", "player")), str(r.get("dir", "down")), f)
 		_draw_sprite(sk[0], sk[1], p, c)
 		var hat := str(r.get("hat", ""))
 		if hat != "" and Art.tex.has("hat_" + hat):
@@ -1636,6 +1745,7 @@ func _draw_remote(r: Dictionary, c: Vector2) -> void:
 			var hs := Vector2(ht.get_width(), ht.get_height()) * ZOOM
 			draw_texture_rect(ht, Rect2(sp + Vector2(-hs.x / 2.0, -16 * ZOOM - hs.y + 6 * ZOOM), hs), false)
 			head_y = -48.0
+	_draw_bubble(sp, Net.bubble_for(int(r.get("id", 0))), head_y - 8)
 	var nm := str(r.get("name", "?"))
 	var tw := Art.text_width(nm, 1)
 	draw_rect(Rect2(sp + Vector2(-tw / 2.0 - 3, head_y - 3), Vector2(tw + 6, 12)), Color(0.11, 0.08, 0.14, 0.75))

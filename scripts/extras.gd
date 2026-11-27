@@ -72,6 +72,12 @@ const STICKERS := [
 	["gp_champ", "Grand Champion", "Win GOLD in all three Grand Prix cups."],
 	["car_collector", "Car Collector", "Own 4 different cars."],
 	["sailor", "Sailor", "Buy your first boat."],
+	["reborn", "Born Again", "Use the Fountain of Youth."],
+	["sprinkle_savior", "Sprinkle Savior", "Defeat the Sour King and save the sprinkles."],
+	["cool_hero", "Cool Hero", "End the Melting."],
+	["sharpshooter", "Sharpshooter", "Score 30+ at the Candy Range."],
+	["smasher", "Candy Crusher", "Smash 100 things at Candy Crazy."],
+	["treasure", "Treasure Hunter", "Dig up 5 desert treasures."],
 	["lake_legend", "Lake Legend", "Catch the Golden Lollipop Carp!"],
 	["pet_lover", "Pet Lover", "Adopt 3 house pets."],
 	["homecoming", "Homecoming", "Ride the bus back to your hometown."],
@@ -155,6 +161,12 @@ func sticker_done(id: String) -> bool:
 		"helpful": return G.xint("requests_done") >= 5
 		"rookie": return G.xint("gp_cups") >= 1
 		"sailor": return Lake.boats_owned().size() >= 1
+		"reborn": return Fun.rebirths() >= 1
+		"sprinkle_savior": return Story2.step() >= 7
+		"cool_hero": return Story2.step() >= 11
+		"sharpshooter": return G.xint("range_best") >= 30
+		"smasher": return int(G.xdict("stats").get("smash", 0)) >= 100
+		"treasure": return int(G.xdict("stats").get("treasure", 0)) >= 5
 		"lake_legend": return G.xdict("fish_caught").has("11")
 		"pet_lover": return D.house_pets().size() >= 3
 		"homecoming": return G.flag("went_home")
@@ -245,6 +257,12 @@ func talk(id: String) -> bool:
 		"clerk": await t_clerk()
 		"racefan": await say("Race Fan", ["GO GARY GO! ...Sorry, habit.", "Sour Streak is fast, but Marshmallow Molly wins when you least expect it!", "I bet my whole allowance on Taffy Twister. I regret nothing.", "Have you tried the Kart Grand Prix? Marshal Checkers lets ANYONE race!", "Pro tip: save your Sugar Boosts for the last straight. Trust me."].pick_random(), "dude")
 		_:
+			if await Rg.talk(id):
+				return true
+			if await Story2.talk(id):
+				return true
+			if await Fun.talk(id):
+				return true
 			return await J.talk(id)
 	return true
 
@@ -272,7 +290,7 @@ func npc_has_news(id: String) -> bool:
 			return G.flag("boss_done") and not G.flag("seen_statue")
 		"broker":
 			return E.total_biz_income() == 0 and G.coins >= 400
-	return J.npc_has_news(id)
+	return J.npc_has_news(id) or Rg.npc_has_news(id) or Story2.npc_has_news(id) or Fun.npc_has_news(id)
 
 
 # ================================================================== Art Museum
