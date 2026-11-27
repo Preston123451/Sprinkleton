@@ -1,7 +1,7 @@
 extends Node
 ## Global game state, input helper, and save/load. Autoloaded as "G".
 
-const VERSION := "0.6.0"
+const VERSION := "0.7.0"
 var SAVE_PATH := "user://sprinkleton_save.json"
 var BACKUP_PATH := "user://sprinkleton_save.bak.json"
 const DAY_START := 6 * 60        # 6:00 AM
@@ -74,8 +74,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# automated tests must NEVER touch the player's real save
 	if OS.get_cmdline_user_args().has("--autotest"):
+		test_mode = true
 		SAVE_PATH = "user://TEST_ONLY_save.json"
 		BACKUP_PATH = "user://TEST_ONLY_save.bak.json"
+	else:
+		_migrate_legacy_save()
+		use_slot("sp", 1)
 	for a in ACTIONS:
 		if not InputMap.has_action(a):
 			InputMap.add_action(a, 0.4)
@@ -142,7 +146,7 @@ func reset() -> void:
 	befriends = 0
 	house = ""
 	shifts_today = 0
-	car = {"owned": false, "speed": 1, "armor": 1, "tank": 1, "fuel": 40.0, "hp": 30,
+	car = {"owned": false, "model": "kart", "speed": 1, "armor": 1, "tank": 1, "fuel": 40.0, "hp": 30,
 		"area": "out", "x": 0.0, "y": 0.0, "flip": false}
 	area = "out"
 	px = 0.0
@@ -259,20 +263,144 @@ const CAR_TANK := [0, 40, 70, 100, 140]
 const UPGRADE_COST := [0, 0, 80, 180, 350]
 
 
+# v0.7: different cars. Your Speed/Armor/Gas Tank upgrades work in every car; the car adds its own bonus.
+const CAR_MODELS := {
+	"kart": {"name": "Jellybean Junker", "price": 100, "spd": 1.0, "hp": 0, "tank": 0, "col": "e8364f",
+		"desc": "Your trusty go-kart. It goes!"},
+	"jeep": {"name": "Gumdrop Jeep", "price": 900, "spd": 0.95, "hp": 40, "tank": 30, "col": "ff9a2a",
+		"desc": "Tough and roomy. Candy bounces right off it."},
+	"racer": {"name": "Licorice Racer", "price": 2500, "spd": 1.3, "hp": -5, "tank": -10, "col": "d8283c",
+		"desc": "SUPER fast! A bit fragile, and it drinks gas."},
+	"truck": {"name": "Taffy Truck", "price": 4000, "spd": 0.9, "hp": 70, "tank": 90, "col": "ff9ad0",
+		"desc": "Giant gas tank, super tough. Slow and steady."},
+	"limo": {"name": "Cotton Candy Limo", "price": 15000, "spd": 1.15, "hp": 50, "tank": 60, "col": "fff0fa",
+		"desc": "Pure luxury. Fast, tough and VERY fancy."},
+	"saucer": {"name": "Sugar Saucer", "price": 60000, "spd": 1.5, "hp": 80, "tank": 120, "col": "a8b8c8",
+		"desc": "A hovering flying saucer! The fastest ride in town.", "need": "boss_done"},
+}
+const CAR_ORDER := ["kart", "jeep", "racer", "truck", "limo", "saucer"]
+
+
+func car_model() -> String:
+	var m := str(car.get("model", "kart"))
+	return m if CAR_MODELS.has(m) else "kart"
+
+
+func car_tex_key(model: String = "", armor_lv: int = -1) -> String:
+	if model == "":
+		model = car_model()
+	if armor_lv < 0:
+		armor_lv = int(car["armor"])
+	return ("car_%d" % clampi(armor_lv, 1, 4)) if model == "kart" else "car_" + model
+
+
+func cars_owned() -> Array:
+	var out: Array = xget("cars", [])
+	if car["owned"] and not ("kart" in out) and out.is_empty():
+		out = ["kart"]
+	if car["owned"] and not (car_model() in out):
+		out.append(car_model())
+	return out
+
+
 func car_speed() -> float:
-	return float(CAR_SPEED[int(car["speed"])])
+	return float(CAR_SPEED[int(car["speed"])]) * float(CAR_MODELS[car_model()]["spd"])
 
 
 func car_max_hp() -> int:
-	return CAR_HP[int(car["armor"])]
+	return maxi(10, CAR_HP[int(car["armor"])] + int(CAR_MODELS[car_model()]["hp"]))
 
 
 func car_tank() -> int:
-	return CAR_TANK[int(car["tank"])]
+	return maxi(20, CAR_TANK[int(car["tank"])] + int(CAR_MODELS[car_model()]["tank"]))
 
 
 # ---------------- Save / Load ----------------
-func save_game() -> bool:
+const SLOT_COUNT := 5
+const LEGACY_SAVE := "user://sprinkleton_save.json"
+const LEGACY_BACKUP := "user://sprinkleton_save.bak.json"
+var test_mode := false
+var slot_kind := "sp"    # "sp" single player, "mp" multiplayer world (host)
+var slot := 1
+
+# In multiplayer these are shared by everyone in the world (host owns them).
+const SHARED_KEYS := ["day", "clock", "nights", "flags", "clues"]
+const SHARED_EXT := ["weather", "stock_price", "stock_hist", "stock_trend", "race_form", "donated", "stickers", "sticker_by", "home_share"]
+const PERSONAL_FLAGS := ["fridge_day", "school_today", "mail_today", "millionaire", "long_shot", "drive_tip", "home_tip",
+	"jumped", "arcade_day", "passport_done", "lookout_seen"]
+
+
+static func is_personal_flag(k: String) -> bool:
+	return k.begins_with("own_") or k in PERSONAL_FLAGS
+
+
+var _loaded_extra := {}
+const KNOWN_SAVE_KEYS := ["v", "player_name", "day", "clock", "nights", "coins", "jolly", "lv", "hp", "weapon", "armor",
+	"items", "flags", "clues", "party", "helpers", "bonks", "befriends", "house", "shifts_today", "car", "area",
+	"px", "py", "play_time", "age", "life_day", "smarts", "jobs", "shop_lv", "chaos", "ext", "game_version", "_unknown_items"]
+
+
+func slot_path(kind: String, i: int) -> String:
+	return "user://slots/%s%s_%d.json" % ["TEST_ONLY_" if test_mode else "", kind, i]
+
+
+func use_slot(kind: String, i: int) -> void:
+	slot_kind = kind
+	slot = i
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://slots"))
+	SAVE_PATH = slot_path(kind, i)
+	BACKUP_PATH = SAVE_PATH.replace(".json", ".bak.json")
+
+
+## Copies the pre-slots save into Slot 1 once. The old file is left exactly where it was.
+func _migrate_legacy_save() -> void:
+	var marker := "user://slots/.migrated"
+	if FileAccess.file_exists(marker):
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://slots"))
+	var dst := slot_path("sp", 1)
+	if not FileAccess.file_exists(dst):
+		var src := LEGACY_SAVE if _read_save(LEGACY_SAVE) != null else LEGACY_BACKUP
+		if _read_save(src) != null:
+			DirAccess.copy_absolute(ProjectSettings.globalize_path(src), ProjectSettings.globalize_path(dst))
+	var m := FileAccess.open(marker, FileAccess.WRITE)
+	if m:
+		m.store_string("legacy save copied to slot 1")
+		m.close()
+
+
+## Summary for the slot picker, or {} when the slot is empty.
+func slot_info(kind: String, i: int) -> Dictionary:
+	var p := slot_path(kind, i)
+	var d = _read_save(p)
+	if d == null:
+		d = _read_save(p.replace(".json", ".bak.json"))
+	if d == null:
+		return {}
+	if kind == "mp":
+		var sh: Dictionary = d.get("shared", {})
+		var names := []
+		for k in d.get("players", {}):
+			names.append(str(k))
+		return {"name": str(d.get("world_name", "World")), "day": int(sh.get("day", 1)), "players": names,
+			"play_time": float(d.get("play_time", 0.0))}
+	return {"name": str(d.get("player_name", "?")), "day": int(d.get("day", 1)), "play_time": float(d.get("play_time", 0.0)),
+		"age": int(d.get("age", 0)), "life": bool((d.get("flags", {}) as Dictionary).get("life_mode", false)),
+		"done": bool((d.get("flags", {}) as Dictionary).get("boss_done", false))}
+
+
+## "Deleting" a slot moves it into slots/trash/ so a mistake can still be undone by hand.
+func delete_slot(kind: String, i: int) -> void:
+	var trash := "user://slots/trash"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(trash))
+	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
+	for p in [slot_path(kind, i), slot_path(kind, i).replace(".json", ".bak.json")]:
+		if FileAccess.file_exists(p):
+			DirAccess.rename_absolute(ProjectSettings.globalize_path(p),
+				ProjectSettings.globalize_path("%s/%s_%s" % [trash, stamp, p.get_file()]))
+
+
+func make_save_dict() -> Dictionary:
 	var d := {
 		"v": 1, "player_name": player_name, "day": day, "clock": clock, "nights": nights,
 		"coins": coins, "jolly": jolly, "lv": lv, "hp": hp, "weapon": weapon, "armor": armor,
@@ -286,25 +414,31 @@ func save_game() -> bool:
 	for k in _loaded_extra:
 		if not d.has(k):
 			d[k] = _loaded_extra[k]
-	# write to a temp file first, then keep the old save as a backup
-	var tmp := SAVE_PATH + ".tmp"
+	return d
+
+
+func write_json_safely(path: String, backup: String, d: Dictionary) -> bool:
+	# write to a temp file first, then keep the old file as a backup
+	var tmp := path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(d))
 	f.close()
-	var dir := DirAccess.open("user://")
+	if _read_save(tmp) == null:
+		return false
+	var dir := DirAccess.open(path.get_base_dir())
 	if dir == null:
 		return false
-	if FileAccess.file_exists(SAVE_PATH):
-		dir.copy(SAVE_PATH, BACKUP_PATH)
-	return dir.rename(tmp, SAVE_PATH) == OK
+	if FileAccess.file_exists(path):
+		dir.copy(path, backup)
+	return dir.rename(tmp, path) == OK
 
 
-var _loaded_extra := {}
-const KNOWN_SAVE_KEYS := ["v", "player_name", "day", "clock", "nights", "coins", "jolly", "lv", "hp", "weapon", "armor",
-	"items", "flags", "clues", "party", "helpers", "bonks", "befriends", "house", "shifts_today", "car", "area",
-	"px", "py", "play_time", "age", "life_day", "smarts", "jobs", "shop_lv", "chaos", "ext", "game_version", "_unknown_items"]
+func save_game() -> bool:
+	if Net.active:
+		return Net.save_world()
+	return write_json_safely(SAVE_PATH, BACKUP_PATH, make_save_dict())
 
 
 func has_save() -> bool:
@@ -329,6 +463,11 @@ func load_game() -> bool:
 		d = _read_save(BACKUP_PATH)   # main save broken? use the backup
 	if d == null:
 		return false
+	apply_save_dict(d)
+	return true
+
+
+func apply_save_dict(d: Dictionary) -> void:
 	reset()
 	_loaded_extra = {}
 	for k in d:
@@ -398,7 +537,6 @@ func load_game() -> bool:
 	shop_lv = int(d.get("shop_lv", 0))
 	chaos = int(d.get("chaos", 0))
 	ext = d.get("ext", {})
-	return true
 
 
 ## Only the automated tests delete saves, and only their own test file.
@@ -433,8 +571,10 @@ func job_rank(id: String) -> int:
 	return r
 
 
+const PAY_BOOST := 1.6   # v0.7: every job pays 60% more, and promotions are worth more
+
 func job_pay(id: String, base: int) -> int:
-	return int(round(base * (1.0 + 0.15 * job_rank(id))))
+	return int(round(base * PAY_BOOST * (1.0 + 0.2 * job_rank(id))))
 
 
 func add_job_xp(id: String) -> void:

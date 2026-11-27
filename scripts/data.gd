@@ -25,7 +25,7 @@ const ITEMS := {
 	"gummy_worm": {"name": "Gummy Worm", "kind": "heal", "heal": 10, "price": 8, "desc": "Heals 10 HP. Wiggly."},
 	"choco_bar": {"name": "Chocolate Bar", "kind": "heal", "heal": 25, "price": 20, "desc": "Heals 25 HP."},
 	"candy_floss": {"name": "Candy Floss", "kind": "heal", "heal": 999, "price": 60, "desc": "Heals ALL HP. Like eating a cloud."},
-	"gas_can": {"name": "Gas Can", "kind": "car", "fuel": 30, "price": 25, "desc": "Adds 30 fuel to your kart."},
+	"gas_can": {"name": "Gas Can", "kind": "car", "fuel": 30, "price": 12, "desc": "Adds 30 fuel to your kart."},
 	"gumberry": {"name": "Gumberry", "kind": "heal", "heal": 8, "price": 4, "desc": "Heals 8 HP. Picked fresh in Gumdrop Woods."},
 	"toasty": {"name": "Toasty Marshmallow", "kind": "heal", "heal": 35, "price": 15, "desc": "Heals 35 HP. Golden and gooey."},
 	"fizz_cola": {"name": "Fizz Cola", "kind": "heal", "heal": 15, "price": 12, "desc": "Heals 15 HP. Bubbly!"},

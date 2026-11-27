@@ -45,7 +45,7 @@ func narrate(text: String) -> void:
 
 # ================================================================== homes
 func owns(id: String) -> bool:
-	return G.flag("own_" + id)
+	return G.flag("own_" + id) or (Net.active and Net.is_home_guest(id))
 
 
 func best_home() -> String:
@@ -92,7 +92,7 @@ func on_morning() -> void:
 	var live := best_home()
 	var rent := 0
 	for id in HOMES:
-		if owns(id) and id != live:
+		if G.flag("own_" + id) and id != live:   # only the real owner collects rent
 			rent += int(HOMES[id]["rent"])
 	if rent > 0:
 		G.coins += rent
@@ -430,7 +430,7 @@ func t_shop() -> void:
 				await narrate("Too late, the shop is closing for the Rumble.")
 				continue
 			var earned: int = await G.main.play_job()
-			var pay := int(earned * (1.0 + G.shop_lv * 0.25))
+			var pay := int(earned * G.PAY_BOOST * (1.0 + G.shop_lv * 0.25))
 			G.coins += pay
 			G.clock += 120.0
 			G.add_jolly(2)

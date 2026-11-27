@@ -203,7 +203,10 @@ func _make_kart(id: int, name: String, col: Color, look: String, maxv: float) ->
 
 
 func player_top_speed() -> float:
-	return 120.0 + 30.0 * float(_lvl("speed"))
+	var mult := 1.0
+	if bool(G.car.get("owned", false)):
+		mult = clampf(float(G.CAR_MODELS[G.car_model()]["spd"]), 0.9, 1.2)   # fancy cars help a little
+	return (120.0 + 30.0 * float(_lvl("speed"))) * mult
 
 
 func _lvl(stat: String) -> int:
@@ -236,7 +239,10 @@ func _setup_race(grid: Array) -> void:
 		k["lane"] = randf_range(-0.5, 0.5)
 		karts.append(k)
 	var pc: Array = ["", "e8364f", "ff9a2a", "4a8aff", "ffd030"]
-	karts.append(_make_kart(6, G.player_name, Color("#" + str(pc[_lvl("armor")])), G.player_look() if G.age > 0 else "player", player_top_speed()))
+	var my_col := Color("#" + str(pc[_lvl("armor")]))
+	if bool(G.car.get("owned", false)) and G.car_model() != "kart":
+		my_col = Color("#" + str(G.CAR_MODELS[G.car_model()]["col"]))
+	karts.append(_make_kart(6, G.player_name, my_col, G.player_look() if G.age > 0 else "player", player_top_speed()))
 	me = 6
 	if trial:
 		karts = [karts[6]]

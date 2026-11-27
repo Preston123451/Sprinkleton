@@ -184,6 +184,16 @@ func run() -> void:
 		gp_sim()
 		get_tree().quit()
 		return
+	if OS.get_cmdline_user_args().has("--mp-host"):
+		await mp_host_test()
+		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mp-join="):
+			await mp_join_test(a.substr(10))
+			return
+	if OS.get_cmdline_user_args().has("--cars"):
+		await cars_test()
+		return
 	if OS.get_cmdline_user_args().has("--savecompat"):
 		save_compat_test()
 		get_tree().quit()
@@ -1290,3 +1300,278 @@ func save_compat_test() -> void:
 	var d3: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE_PATH))
 	print("fresh game clean: ", not d3.has("future_feature"))
 	print("SAVECOMPAT ", "PASS" if kept_key and kept_item and int(d2.get("coins")) == 1235 and not d3.has("future_feature") else "FAIL")
+
+
+# ================================================================== multiplayer (2 headless copies)
+func _wait_flag(k: String, sec: float) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not G.flag(k):
+		await get_tree().process_frame
+		if Time.get_ticks_msec() - t0 > sec * 1000.0:
+			print("!!! timed out waiting for flag ", k)
+			results.append("TIMEOUT flag " + k)
+			return false
+	return true
+
+
+func _mp_strong() -> void:
+	G.lv = 30
+	G.hp = G.max_hp()
+	G.weapon = "candy_cane" if Data.WEAPONS.has("candy_cane") else G.weapon
+	G.coins = 5000
+
+
+func _mp_report(tag: String) -> void:
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print(tag, " RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
+
+
+func mp_host_test() -> void:
+	var W = G.world
+	pattern = ["ok"]
+	# always start from a brand-new test world (old checkpoint flags would desync the two copies)
+	for pth in [G.slot_path("mp", 1), G.slot_path("mp", 1).replace(".json", ".bak.json")]:
+		if FileAccess.file_exists(pth) and pth.contains("TEST_ONLY"):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(pth))
+	var err: String = Net.host_world(1, "Hosty")
+	print("host_world: '", err, "' save ", G.SAVE_PATH)
+	if err != "":
+		_mp_report("MPHOST")
+		return
+	await step("host intro", G.main._enter_mp_world, 90)
+	_mp_strong()
+	G.set_flag("intro_done")
+	W.set_area("out", Vector2i(42, 32))
+	G.mode = "world"
+	# 1. wait for the friend
+	var t0 := Time.get_ticks_msec()
+	while Net.n_players() < 2 and Time.get_ticks_msec() - t0 < 90000:
+		await get_tree().process_frame
+	print("players: ", Net.roster)
+	results.append(("OK " if Net.n_players() == 2 else "FAIL ") + "friend joined")
+	# 2. positions
+	await wait(2.0)
+	var rid: int = Net.remotes.keys()[0] if Net.remotes.size() > 0 else -1
+	print("remote: ", Net.remotes.get(rid, {}).get("name", "?"), " area ", Net.remotes.get(rid, {}).get("area", "?"), " pos ", Net.remotes.get(rid, {}).get("pos", "?"))
+	results.append(("OK " if rid > 0 and str(Net.remotes[rid].get("name", "")) == "Joiny" else "FAIL ") + "see friend's position")
+	# 3. shared story flags (both directions)
+	G.set_flag("p_host_hello")
+	var ok3 := await _wait_flag("p_client_hello", 30)
+	results.append(("OK " if ok3 else "FAIL ") + "flags sync both ways")
+	# 4. team sticker book
+	G.xdict("stickers")["first_friend"] = G.day
+	G.xdict("sticker_by")["first_friend"] = "Hosty"
+	await _wait_flag("p_client_saw_sticker", 30)
+	results.append(("OK " if G.xdict("stickers").has("pet") else "FAIL ") + "team sticker from friend")
+	# 5. co-op battle: start a fight right next to the friend
+	G.set_flag("p_battle_ready")
+	await _wait_flag("p_client_in_world", 30)
+	await wait(1.0)
+	G.clock = 23 * 60
+	await step("coop battle", S.night_battle.bind("gummy"), 240)
+	G.mode = "world"
+	print("host battle done, bonks ", G.bonks, " befriends ", G.befriends, " hp ", G.hp)
+	await _wait_flag("p_client_battle_done", 120)
+	# 6. homes: buy the cottage, friend asks to move in, we say yes
+	G.set_flag("own_cottage")
+	Net.register_home("cottage")
+	G.set_flag("p_home_bought")
+	pattern = ["ok"]
+	var t6 := Time.get_ticks_msec()
+	while not G.flag("p_client_moved_in") and Time.get_ticks_msec() - t6 < 60000:
+		await get_tree().process_frame
+	print("home_share: ", G.xdict("home_share"))
+	results.append(("OK " if "Joiny" in G.xdict("home_share").get("cottage", {}).get("guests", []) else "FAIL ") + "home shared with friend")
+	# 7. sleep together
+	G.set_flag("p_sleep")
+	G.clock = 23 * 60
+	W.enter_building("cottage")
+	pattern = ["ok"]
+	var day0 := G.day
+	var t7 := Time.get_ticks_msec()
+	await step("sleep together", S.sleep_now.bind("cottage"), 120)
+	print("after sleep: day ", day0, " -> ", G.day, "  took ", (Time.get_ticks_msec() - t7) / 1000.0, "s")
+	results.append(("OK " if G.day == day0 + 1 else "FAIL ") + "slept until morning")
+	W.set_area("out", Vector2i(42, 32))
+	G.mode = "world"
+	# 8. save world: both players inside
+	await wait(4.0)
+	Net.save_world()
+	var wd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE_PATH))
+	print("world save players: ", wd.get("players", {}).keys(), "  shared flags ", (wd.get("shared", {}).get("flags", {}) as Dictionary).size())
+	results.append(("OK " if wd.get("players", {}).has("Joiny") and wd.get("players", {}).has("Hosty") else "FAIL ") + "world save has both players")
+	results.append(("OK " if not wd["players"]["Hosty"].get("pflags", {}).is_empty() and wd["players"]["Hosty"]["pflags"].has("own_cottage") else "FAIL ") + "home stays personal")
+	# 9. final boss with 2 stages, both players in the plant
+	_mp_strong()
+	G.set_flag("p_boss")
+	W.enter_building("plant")
+	await _wait_flag("p_client_in_plant", 30)
+	await wait(1.5)
+	G.mode = "world"
+	var res := {"r": ""}
+	var bossfn := func():
+		res["r"] = await G.main.fight("boss", false)
+	await step("boss 2 stages", bossfn, 600)
+	print("boss result: ", res["r"], "  stage reached ", G.battle.stage)
+	results.append(("OK " if G.battle.stage == 2 and res["r"] in ["bonk", "friend"] else "FAIL ") + "boss stage 2 beaten")
+	G.mode = "world"
+	G.set_flag("p_done")
+	var t9 := Time.get_ticks_msec()
+	while Net.n_players() > 1 and Time.get_ticks_msec() - t9 < 30000:
+		await get_tree().process_frame
+	results.append(("OK " if Net.n_players() == 1 else "FAIL ") + "friend left cleanly")
+	Net._close()
+	_mp_report("MPHOST")
+
+
+func mp_join_test(addr: String) -> void:
+	var W = G.world
+	pattern = ["ok"]
+	var err := "x"
+	var t0 := Time.get_ticks_msec()
+	while err != "" and Time.get_ticks_msec() - t0 < 60000:
+		err = await Net.join(addr, "Joiny")
+		if err != "":
+			await wait(1.0)
+	print("join: '", err, "' roster ", Net.roster)
+	results.append(("OK " if err == "" else "FAIL ") + "joined host")
+	if err != "":
+		_mp_report("MPJOIN")
+		return
+	await step("joiner intro", G.main._enter_mp_world, 90)
+	_mp_strong()
+	W.set_area("out", Vector2i(43, 32))
+	G.mode = "world"
+	await _wait_flag("p_host_hello", 30)
+	results.append(("OK " if G.flag("p_host_hello") else "FAIL ") + "got host's flag")
+	G.set_flag("p_client_hello")
+	# team sticker: see the host's, add one of ours
+	var t1 := Time.get_ticks_msec()
+	while not G.xdict("stickers").has("first_friend") and Time.get_ticks_msec() - t1 < 30000:
+		await get_tree().process_frame
+	results.append(("OK " if G.xdict("stickers").has("first_friend") else "FAIL ") + "team sticker from host")
+	G.xdict("stickers")["pet"] = G.day
+	G.set_flag("p_client_saw_sticker")
+	# co-op battle: just stand here; the host's fight pulls us in
+	await _wait_flag("p_battle_ready", 30)
+	W.set_area("out", Vector2i(43, 32))
+	G.mode = "world"
+	W.busy = false
+	G.set_flag("p_client_in_world")
+	var joined := false
+	var t2 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t2 < 60000:
+		await get_tree().process_frame
+		if G.mode == "battle":
+			joined = true
+		if joined and G.mode == "world" and not W.busy:
+			break
+	print("joiner battle: joined=", joined, " bonks ", G.bonks, " befriends ", G.befriends)
+	results.append(("OK " if joined else "FAIL ") + "pulled into co-op battle")
+	G.set_flag("p_client_battle_done")
+	# homes: ask to move into the host's cottage
+	await _wait_flag("p_home_bought", 30)
+	await wait(1.0)
+	print("owner of cottage: ", Net.home_owner("cottage"))
+	Net.ask_to_share("cottage")
+	var t3 := Time.get_ticks_msec()
+	while not L.owns("cottage") and Time.get_ticks_msec() - t3 < 40000:
+		await get_tree().process_frame
+	results.append(("OK " if L.owns("cottage") and not G.flag("own_cottage") else "FAIL ") + "moved into host's home (shared, not owned)")
+	G.set_flag("p_client_moved_in")
+	# sleep together
+	await _wait_flag("p_sleep", 30)
+	W.enter_building("cottage")
+	pattern = ["ok"]
+	var jday0 := G.day
+	await step("joiner sleeps", S.sleep_now.bind("cottage"), 120)
+	print("joiner after sleep: day ", jday0, " -> ", G.day)
+	results.append(("OK " if G.day == jday0 + 1 else "FAIL ") + "woke up together")
+	W.set_area("out", Vector2i(43, 32))
+	G.mode = "world"
+	# boss: go into the plant and get pulled into the fight
+	await _wait_flag("p_boss", 60)
+	_mp_strong()
+	W.enter_building("plant")
+	G.mode = "world"
+	W.busy = false
+	G.set_flag("p_client_in_plant")
+	var t4 := Time.get_ticks_msec()
+	var saw2 := false
+	var in_boss := false
+	var dbg_t := 0
+	while Time.get_ticks_msec() - t4 < 600000:
+		await get_tree().process_frame
+		if Time.get_ticks_msec() - dbg_t > 5000 and Time.get_ticks_msec() - t4 < 40000:
+			dbg_t = Time.get_ticks_msec()
+			print("[joiner] mode ", G.mode, " area ", G.area, " busy ", W.busy, " ui ", G.ui.blocking(), " pending ", Net.pending_joins.size(), " dlg ", str(G.ui.dlg.get("text", "")).substr(0, 50))
+		if G.mode == "battle":
+			in_boss = true
+			if G.battle.stage == 2:
+				saw2 = true
+		if G.flag("p_done"):
+			break
+	print("joiner boss: joined=", in_boss, " saw stage 2=", saw2)
+	results.append(("OK " if in_boss and saw2 else "FAIL ") + "fought MEGA GRUMBLECANE together")
+	while G.mode != "world" or W.busy:
+		await get_tree().process_frame
+		if Time.get_ticks_msec() - t4 > 660000:
+			break
+	await Net.leave()
+	_mp_report("MPJOIN")
+
+
+func cars_test() -> void:
+	var W = G.world
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.coins = 100000
+	G.clock = 10 * 60
+	G.car["owned"] = true
+	G.xset("cars", ["kart"])
+	W.set_area("out", Vector2i(42, 32))
+	W.place_car(Vector2i(43, 32))
+	print("kart: spd ", G.car_speed(), " hp ", G.car_max_hp(), " tank ", G.car_tank())
+	# buy the jeep (menu index 1) and swap to it
+	W.enter_building("garage")
+	pattern = ["down", "ok", "ok", "ok", "ok", "ok", "cancel", "cancel"]
+	await step("buy jeep", S.car_dealer, 40)
+	print("owned ", G.cars_owned(), " driving ", G.car_model(), " spd ", G.car_speed(), " hp ", G.car_max_hp(), " tank ", G.car_tank(), " coins ", G.coins)
+	results.append(("OK " if "jeep" in G.cars_owned() else "FAIL ") + "bought jeep")
+	results.append(("OK " if G.car_model() == "jeep" and G.car_max_hp() == 70 else "FAIL ") + "driving jeep with its bonus")
+	# saucer locked before the Rumble ends
+	G.car["model"] = "saucer"
+	var ok_lock := G.car_model() == "saucer"
+	G.car["model"] = "jeep"
+	# every car draws while driving (headless draw runs)
+	W.set_area("out", Vector2i(42, 32))
+	for m in G.CAR_ORDER:
+		G.car["model"] = m
+		print(m, " tex ", Art.tex.has(G.car_tex_key()), " speed ", int(G.car_speed()), " hp ", G.car_max_hp(), " tank ", G.car_tank())
+		results.append(("OK " if Art.tex.has(G.car_tex_key()) else "FAIL ") + "texture " + m)
+		W.driving = true
+		for i in 10:
+			await get_tree().process_frame
+		W.driving = false
+	G.xset("cars", G.CAR_ORDER.duplicate())
+	X.check_stickers()
+	print("stickers ", G.xdict("stickers").keys())
+	# save/load keeps model + garage
+	G.car["model"] = "limo"
+	G.save_game()
+	G.load_game()
+	print("after reload: model ", G.car_model(), " owned ", G.cars_owned())
+	results.append(("OK " if G.car_model() == "limo" and G.cars_owned().size() == 6 else "FAIL ") + "car survives save/load")
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print("CARS RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()

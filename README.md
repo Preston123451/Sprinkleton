@@ -9,14 +9,14 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Windows:** download `Sprinkleton-v0.6.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v0.7.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v0.6.0-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v0.7.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -102,6 +102,28 @@ Speedway racers.
 | Use item | Z |
 | Sugar Boost | X |
 
+## v0.7: Online multiplayer, save slots & new cars
+- **Online multiplayer (up to 4 players).** Title screen > Multiplayer. One player **hosts** a world and
+  friends **join** with the host's address.
+  - Every player has their own screen; friends show up in the world with their name above them, and as
+    named dots on the minimap and the big map (M).
+  - **Shared:** story progress, clues, time of day and a brand new **Team Sticker Book** (shows who earned
+    each sticker).
+  - **Your own:** money, items, kart, smarts, age and job experience. Homes too, but you can ask a friend
+    to **share their home** at Doughnut Homes.
+  - **Harder:** more rumblers at night, tougher enemies that scale with the team, and friends near a
+    fight **jump in** (everyone picks a move, everyone dodges). The final boss has a **second stage:
+    MEGA GRUMBLECANE!**
+  - To skip the night, everyone has to go to bed.
+  - Multiplayer worlds are new saves kept on the host's computer (5 world slots).
+  - Same Wi-Fi: join with the address on the host's screen. Over the internet the game tries to open
+    the host's router port automatically (UPnP); otherwise forward **UDP port 24565** or use a free app like
+    Tailscale or ZeroTier. Everyone needs the same version (the auto-updater handles that).
+- **5 save slots** for single player (your old save is copied into Slot 1).
+- **New cars** at Gina's garage ("Car Dealership"): Gumdrop Jeep, Licorice Racer, Taffy Truck,
+  Cotton Candy Limo and the hovering **Sugar Saucer** (after the Rumble). Your upgrades work in every car.
+- **Jobs pay 60% more** (and promotions are worth more), and **gas is half price**.
+
 ## v0.5: Jobs, nature trails & more
 - **Gumdrop Woods** (east of Bubblegum Bay, drive down the bay road): a forest full of winding trails.
   - **Ranger Station** with Ranger Rosie, plus a **Trail Passport** with 6 stamp posts: Berry Patch, Mushroom Grove,
@@ -120,6 +142,7 @@ Speedway racers.
 ## Developer notes
 - All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
 - The logo and app icon are generated too: `python3 tools/make_logo.py` (needs Pillow) rewrites `logo.png` and `icon.png`.
-- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`;
+- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--savecompat`;
+  multiplayer: run `-- --autotest --mp-host --mp-port=24611` and `-- --autotest --mp-join=127.0.0.1 --mp-port=24611` together;
   `--gpsim` prints a Grand Prix balance sweep).
   Tests use their own TEST_ONLY save file and never touch the real save.

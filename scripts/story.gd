@@ -503,7 +503,7 @@ func t_barry() -> void:
 				await say("Barry Bubbles", "Too late for a shift, kid. We close at 9. Rumble's coming!", "barry")
 				continue
 			await say("Barry Bubbles", "Alright! Customers want sodas. Press the ARROW for each flavor in their order. Be quick, they're thirsty!", "barry")
-			var earned: int = await G.main.play_job()
+			var earned: int = G.job_pay("soda", await G.main.play_job())
 			G.coins += earned
 			G.shifts_today += 1
 			G.add_job_xp("soda")
@@ -642,8 +642,14 @@ func t_toffee() -> void:
 		for id in L.HOME_ORDER:
 			var h: Dictionary = L.HOMES[id]
 			opts.append(h["name"])
-			right.append("OWNED" if L.owns(id) else "©%d" % house_price(id))
-			descs.append(h["desc"] + "  (Rent: %d/day)" % h["rent"])
+			var other := Net.home_owner(id) if Net.active else ""
+			if L.owns(id):
+				right.append("SHARED" if not G.flag("own_" + id) else "OWNED")
+			elif other != "" and other != G.player_name:
+				right.append(other.to_upper() + "'S")
+			else:
+				right.append("©%d" % house_price(id))
+			descs.append(h["desc"] + "  (Rent: %d/day)" % h["rent"] + ("  Owned by %s: ask to move in!" % other if other != "" and other != G.player_name and not L.owns(id) else ""))
 		opts.append("Leave")
 		right.append("")
 		descs.append("")
@@ -653,7 +659,13 @@ func t_toffee() -> void:
 		var which: String = L.HOME_ORDER[i]
 		var hname: String = L.HOMES[which]["name"]
 		if L.owns(which):
-			await say("Mr. Toffee", "You already own that one! Enjoy it!", "toffee")
+			await say("Mr. Toffee", "You already own that one! Enjoy it!" if G.flag("own_" + which) else "You share that one with %s! Lovely." % Net.home_owner(which), "toffee")
+			continue
+		var owner := Net.home_owner(which) if Net.active else ""
+		if owner != "" and owner != G.player_name:
+			var c3: int = await ask("Mr. Toffee", "%s owns the %s. Want to ask if you can move in with them? (Free! Or pick a different house to buy your own.)" % [owner, hname], ["Ask %s" % owner, "Never mind"], "toffee")
+			if c3 == 0:
+				Net.ask_to_share(which)
 			continue
 		var cost := house_price(which)
 		var c: int = await ask("Mr. Toffee", "The %s for %d coins? It's a sweet deal!" % [hname, cost], ["Buy it!", "Hmm, no"], "toffee")
@@ -663,12 +675,77 @@ func t_toffee() -> void:
 			await say("Mr. Toffee", "Ooh, you're a little short. Keep saving! There are lots of jobs in town.", "toffee")
 			continue
 		G.set_flag("own_" + which)
+		if Net.active:
+			Net.register_home(which)
 		G.house = L.best_home()
 		Sfx.play("level")
 		await say("Mr. Toffee", "Congratulations, homeowner! Here are your keys. Nobody gets in but you. Not even the Rumble!", "toffee")
 		await narrate("You bought the %s! Check your map (M) to find it." % hname.to_upper())
 		G.add_jolly(10)
 	await say("Mr. Toffee", "Come back anytime!", "toffee")
+
+
+func car_dealer() -> void:
+	if not G.flag("dealer_met"):
+		G.set_flag("dealer_met")
+		await say("Gina Gears", "Welcome to Gina's Dream Machines! Every car here takes your Speed, Armor and Gas Tank upgrades. The car just adds its own bonus on top!", "gina")
+	while true:
+		var owned := G.cars_owned()
+		var opts := []
+		var right := []
+		var descs := []
+		for m in G.CAR_ORDER:
+			var cm: Dictionary = G.CAR_MODELS[m]
+			opts.append(cm["name"])
+			var locked: bool = cm.has("need") and not G.flag(str(cm["need"]))
+			if m == G.car_model():
+				right.append("DRIVING")
+			elif m in owned:
+				right.append("OWNED")
+			elif locked:
+				right.append("LOCKED")
+			else:
+				right.append("©%s" % G.fmt(G.price(int(cm["price"]))))
+			var spd_txt: String = "Speed x%s" % str(cm["spd"])
+			var extra := "  %s, %s%d HP, %s%d gas." % [spd_txt, "+" if int(cm["hp"]) >= 0 else "", int(cm["hp"]), "+" if int(cm["tank"]) >= 0 else "", int(cm["tank"])]
+			descs.append(str(cm["desc"]) + extra + ("  (Unlocks after the Candy Rumble ends)" if locked else ""))
+		opts.append("Back")
+		right.append("")
+		descs.append("")
+		var i = await G.ui.menu("GINA'S DREAM MACHINES   (you have ©%s)" % G.fmt(G.coins), opts, right, descs)
+		if i < 0 or i >= G.CAR_ORDER.size():
+			return
+		var model: String = G.CAR_ORDER[i]
+		var cmd: Dictionary = G.CAR_MODELS[model]
+		if model == G.car_model():
+			await say("Gina Gears", "That's the one you're driving right now! Lookin' good.", "gina")
+			continue
+		if not (model in owned):
+			if cmd.has("need") and not G.flag(str(cmd["need"])):
+				await say("Gina Gears", "The Sugar Saucer? It only flies once the Candy Rumble is over. Too many candy canes in the sky right now!", "gina")
+				continue
+			var cost := G.price(int(cmd["price"]))
+			var c: int = await ask("Gina Gears", "The %s for %s coins? %s" % [cmd["name"], G.fmt(cost), cmd["desc"]], ["Buy it!", "Not yet"], "gina")
+			if c != 0:
+				continue
+			if not pay(cost):
+				await say("Gina Gears", "That one's %s coins. Keep saving, it's worth it!" % G.fmt(cost), "gina")
+				continue
+			owned.append(model)
+			G.xset("cars", owned)
+			Sfx.play("level")
+			G.add_jolly(8)
+			await say("Gina Gears", "SOLD! The %s is yours! %s" % [cmd["name"], ["", "Treat her nice.", "Try not to fly into the bay.", "Honk twice for good luck!"][randi() % 4]], "gina")
+			X.check_stickers()
+		var c2: int = await ask("Gina Gears", "Drive the %s now? I'll swap it with the one parked outside." % cmd["name"], ["Swap!", "Keep my current car"], "gina")
+		if c2 == 0:
+			var hp_frac := float(G.car["hp"]) / maxf(1.0, float(G.car_max_hp()))
+			var fuel_frac := float(G.car["fuel"]) / maxf(1.0, float(G.car_tank()))
+			G.car["model"] = model
+			G.car["hp"] = int(round(hp_frac * G.car_max_hp()))
+			G.car["fuel"] = fuel_frac * G.car_tank()
+			Sfx.play("engine")
+			await say("Gina Gears", "Done! Your %s is parked right where your old ride was. Vroom vroom!" % cmd["name"], "gina")
 
 
 # ------------------------------------------------------------------ Snack Shack
@@ -733,6 +810,9 @@ func t_gina() -> void:
 			descs.append("ARMOR: more kart HP and less damage from candy. Lv 2+ bumps rumblers away. Now: %d HP" % G.car_max_hp())
 			descs.append("GAS TANK: hold more fuel so you can drive farther. The highway east is LONG. Now: %d" % G.car_tank())
 			var missing := G.car_max_hp() - int(G.car["hp"])
+			opts.append("Car Dealership"); keys.append("dealer")
+			right.append(G.CAR_MODELS[G.car_model()]["name"].split(" ")[0])
+			descs.append("Buy a brand new ride, or switch between the cars you own. Your upgrades work in every car!")
 			opts.append("Repair Kart"); keys.append("repair")
 			right.append("©%d" % G.price(missing) if missing > 0 else "OK")
 			descs.append("Fix up your kart. 1 coin per HP. Kart HP: %d/%d" % [int(G.car["hp"]), G.car_max_hp()])
@@ -741,11 +821,16 @@ func t_gina() -> void:
 		if i < 0 or keys[i] == "leave":
 			break
 		var k: String = keys[i]
+		if k == "dealer":
+			await car_dealer()
+			continue
 		if k == "buy":
 			if not pay(G.price(100)):
 				await say("Gina Gears", "You need 100 coins, kid. Go pour some sodas.", "gina")
 				continue
 			G.car["owned"] = true
+			G.car["model"] = "kart"
+			G.xset("cars", ["kart"])
 			G.car["hp"] = G.car_max_hp()
 			G.car["fuel"] = float(G.car_tank())
 			var d: Vector2i = W().building_door("garage")
@@ -968,7 +1053,7 @@ func pump() -> void:
 	if need <= 0:
 		await narrate("Your tank is already full!")
 		return
-	var cost := G.price(need)
+	var cost := maxi(1, G.price(int(ceil(need * 0.5))))   # v0.7: gas costs half
 	var c: int = await ask("", "Fill the tank? %d fuel for %d coins." % [need, cost], ["Fill it up", "No thanks"])
 	if c != 0:
 		return
@@ -1078,11 +1163,16 @@ func tow() -> void:
 func pause_menu() -> void:
 	while true:
 		var keys := ["items", "status", "life", "money", "stickers", "map", "wardrobe", "team", "clues", "kart", "save", "controls", "music", "quit"]
-		var names := ["Items", "Status", "My Life", "Money", "Sticker Book", "Map", "Wardrobe", "Team & Friends", "Clues", "Kart", "Save Game", "Controls", "Music On/Off", "Quit to Title"]
+		var names := ["Items", "Status", "My Life", "Money", "Sticker Book" if not Net.active else "Team Sticker Book", "Map", "Wardrobe", "Team & Friends", "Clues", "Kart", "Save Game", "Controls", "Music On/Off", "Quit to Title"]
+		if Net.active:
+			keys.insert(0, "online")
+			names.insert(0, "Online (%d players)" % Net.n_players())
 		var i = await G.ui.menu("MENU", names)
 		if i < 0:
 			return
 		match keys[i]:
+			"online":
+				await online_info()
 			"items":
 				await items_menu()
 			"status":
@@ -1158,9 +1248,9 @@ func pause_menu() -> void:
 			"music":
 				Sfx.toggle_mute()
 			"quit":
-				var c: int = await ask("", "Quit to the title screen? (Unsaved progress is lost)", ["Stay", "Quit"])
+				var c: int = await ask("", "Quit to the title screen? (Unsaved progress is lost)" if not Net.active else ("Leave the game? (The world is saved%s)" % (" and your friends will be disconnected" if Net.is_host and Net.n_players() > 1 else "")), ["Stay", "Quit"])
 				if c == 1:
-					G.main.call_deferred("go_title")
+					G.main.call_deferred("back_to_title")
 					return
 
 
@@ -1219,6 +1309,18 @@ func items_menu() -> void:
 				await narrate(it["desc"])
 
 
+func online_info() -> void:
+	var names := []
+	for id in Net.roster:
+		names.append(str(Net.roster[id]) + (" (host)" if id == 1 else ""))
+	await narrate("PLAYERS: " + ", ".join(PackedStringArray(names)))
+	if Net.is_host:
+		var ips: Array = Net.local_ips()
+		await narrate("Friends on your Wi-Fi join with: %s\n%s%s" % [", ".join(PackedStringArray(ips)) if ips.size() > 0 else "(no network found)",
+			Net.upnp_status, ("\nOver the internet: %s" % Net.public_ip) if Net.public_ip != "" else ""])
+	await narrate("Shared with everyone: story, clues, time, the Team Sticker Book. Yours alone: money, items, kart, smarts, age, jobs and homes (ask a friend to share theirs at Doughnut Homes!).")
+
+
 func save_now() -> void:
 	G.px = W().pos.x
 	G.py = W().pos.y
@@ -1263,7 +1365,9 @@ var morning_notes: Array = []
 
 func on_morning(slept: bool) -> void:
 	morning_notes.clear()
-	if randf() < 0.2:
+	if Net.active and not Net.is_host:
+		pass   # online: the host rolls the weather for everyone
+	elif randf() < 0.2:
 		G.xset("weather", "sprinkles")
 		morning_notes.append("WEATHER: A SPRINKLE SHOWER today! Rainbow sprinkles are falling all over town.")
 	else:
@@ -1297,6 +1401,20 @@ func on_morning(slept: bool) -> void:
 
 
 func sleep_now(place: String) -> void:
+	if Net.active and Net.n_players() > 1:
+		await G.ui.fade_to(1.0, 0.6)
+		var morning: bool = await Net.sleep_until_morning()
+		if not morning:
+			await G.ui.fade_to(0.0, 0.4)
+			G.ui.toast("You got out of bed. Everyone has to sleep to skip the night!", Color("ffe066"))
+			return
+		G.hp = G.max_hp()
+		W().was_night = false
+		await on_morning(true)
+		save_now()
+		await G.ui.fade_to(0.0, 0.6)
+		G.ui.toast("Good morning, team! Game saved.", Color("8ef04a"))
+		return
 	await G.ui.fade_to(1.0, 0.6)
 	G.hp = G.max_hp()
 	G.clock = float(G.DAY_START)

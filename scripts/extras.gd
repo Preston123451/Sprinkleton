@@ -65,6 +65,8 @@ const STICKERS := [
 	["rookie", "Rookie Racer", "Finish a Kart Grand Prix cup."],
 	["podium", "Podium Finish", "Win a Grand Prix trophy."],
 	["gp_champ", "Grand Champion", "Win GOLD in all three Grand Prix cups."],
+	["car_collector", "Car Collector", "Own 4 different cars."],
+	["saucer", "Out of This World", "Own the Sugar Saucer."],
 	["trailblazer", "Trail Blazer", "Fill your Trail Passport in Gumdrop Woods."],
 	["bunny", "Bunny Buddy", "Pet 10 woodland critters."],
 	["jack", "Jack of All Trades", "Work 10 different jobs."],
@@ -141,6 +143,8 @@ func sticker_done(id: String) -> bool:
 		"parade": return G.flag("parade_with_gus")
 		"helpful": return G.xint("requests_done") >= 5
 		"rookie": return G.xint("gp_cups") >= 1
+		"car_collector": return G.cars_owned().size() >= 4
+		"saucer": return "saucer" in G.cars_owned()
 		"trailblazer": return G.xdict("stamps").size() >= J.STAMPS.size()
 		"bunny": return int(G.xdict("stats").get("bunny", 0)) >= 10
 		"jack":
@@ -172,8 +176,9 @@ func check_stickers() -> void:
 	for st in STICKERS:
 		if not got.has(st[0]) and sticker_done(st[0]):
 			got[st[0]] = G.day
+			G.xdict("sticker_by")[st[0]] = G.player_name
 			Sfx.play("friend")
-			G.ui.toast("STICKER UNLOCKED: %s!" % st[1], Color("ff8fb0"))
+			G.ui.toast(("STICKER UNLOCKED: %s!" if not Net.active else "TEAM STICKER: %s!") % st[1], Color("ff8fb0"))
 
 
 func sticker_book() -> void:
@@ -185,8 +190,11 @@ func sticker_book() -> void:
 		var have := got.has(st[0])
 		opts.append(("★ " if have else "  ") + st[1])
 		right.append("GOT" if have else "")
-		descs.append(st[2] + ("  (Unlocked on day %d)" % int(got[st[0]]) if have else ""))
-	await G.ui.menu("STICKER BOOK  %d / %d" % [got.size(), STICKERS.size()], opts, right, descs)
+		var by := str(G.xdict("sticker_by").get(st[0], ""))
+		if have and Net.active and by != "":
+			right[right.size() - 1] = by.to_upper()
+		descs.append(st[2] + ("  (Unlocked on day %d%s)" % [int(got[st[0]]), (" by " + by) if by != "" and Net.active else ""] if have else ""))
+	await G.ui.menu(("TEAM STICKER BOOK  %d / %d" if Net.active else "STICKER BOOK  %d / %d") % [got.size(), STICKERS.size()], opts, right, descs)
 
 
 func tick(delta: float) -> void:

@@ -655,7 +655,8 @@ func _process(delta: float) -> void:
 		return
 	# time
 	G.play_time += delta
-	G.clock += delta * G.MINUTES_PER_SECOND
+	if not Net.active:   # online, the host's clock runs the world (see net.gd)
+		G.clock += delta * G.MINUTES_PER_SECOND
 	if G.clock >= 1440.0:
 		G.clock -= 1440.0
 	var night := G.is_night()
@@ -1047,6 +1048,8 @@ func _update_rumblers(delta: float) -> void:
 	if pos.x > 170 * TS:
 		max_r = 0
 	spawn_timer -= delta
+	if Net.active and max_r > 0:
+		max_r = int(ceil(max_r * 1.5))   # online is harder: more rumblers
 	if rumblers.size() < max_r and spawn_timer <= 0.0:
 		spawn_timer = 1.2
 		_spawn_rumbler(on_highway)
@@ -1297,6 +1300,11 @@ func _draw() -> void:
 		ents.append(["pet", pet_pos.y, null])
 	for je in J.world_ents():
 		ents.append(je)
+	if Net.active:
+		for rid in Net.remotes:
+			var rp: Dictionary = Net.remotes[rid]
+			if str(rp.get("area", "")) == G.area and rp.has("pos"):
+				ents.append(["remote", (rp["pos"] as Vector2).y, rp])
 	ents.append(["player", pos.y, null])
 	ents.sort_custom(func(a, b): return a[1] < b[1])
 	for e in ents:
@@ -1309,6 +1317,7 @@ func _draw() -> void:
 			"decor": _draw_decor(e[2], c)
 			"gumball": _draw_sprite("gumball_machine", false, Vector2(e[2].x * TS + 8, e[2].y * TS + 12), c)
 			"j": J.draw_ent(self, e[2], c)
+			"remote": _draw_remote(e[2], c)
 			"pet": _draw_sprite("kitten", pet_flip, pet_pos, c, 1.0, Color.WHITE, absf(sin(t * 8.0)) * (1.5 if pet_moving else 0.0))
 	for s in shots:
 		var sp2 := to_screen(s["pos"], c)
@@ -1493,9 +1502,39 @@ func _draw_player(c: Vector2) -> void:
 		draw_texture_rect(ht, Rect2(head, hs), false, mod)
 
 
+## Another online player (drawn with their name above them).
+func _draw_remote(r: Dictionary, c: Vector2) -> void:
+	var p: Vector2 = r["pos"]
+	var sp := to_screen(p, c)
+	if sp.x < -60 or sp.x > 700 or sp.y < -80 or sp.y > 440:
+		return
+	var head_y := -40.0
+	if bool(r.get("driving", false)):
+		_draw_sprite(G.car_tex_key(str(r.get("cm", "kart")), int(r.get("car", 1))), str(r.get("dir", "")) == "left", p + Vector2(0, 2), c, 1.0, Color.WHITE, 3.0 if str(r.get("cm", "")) == "saucer" else 0.0)
+		head_y = -44.0
+	else:
+		var f := _walk_frame(t + float(hash(str(r.get("name", "")))) * 0.001, bool(r.get("moving", false)))
+		var sk := _sprite_key(str(r.get("look", "player")), str(r.get("dir", "down")), f)
+		_draw_sprite(sk[0], sk[1], p, c)
+		var hat := str(r.get("hat", ""))
+		if hat != "" and Art.tex.has("hat_" + hat):
+			var ht: Texture2D = Art.tex["hat_" + hat]
+			var hs := Vector2(ht.get_width(), ht.get_height()) * ZOOM
+			draw_texture_rect(ht, Rect2(sp + Vector2(-hs.x / 2.0, -16 * ZOOM - hs.y + 6 * ZOOM), hs), false)
+			head_y = -48.0
+	var nm := str(r.get("name", "?"))
+	var tw := Art.text_width(nm, 1)
+	draw_rect(Rect2(sp + Vector2(-tw / 2.0 - 3, head_y - 3), Vector2(tw + 6, 12)), Color(0.11, 0.08, 0.14, 0.75))
+	Art.draw_text(self, sp + Vector2(-tw / 2.0, head_y - 1), nm, Color("7fd8ff"), 1)
+	if str(r.get("mode", "")) == "battle":
+		Art.draw_text(self, sp + Vector2(-6, head_y - 16), "!", Color("ff5f7a"), 2, true)
+
+
 func _draw_car(p: Vector2, c: Vector2, active: bool) -> void:
-	var key := "car_%d" % int(G.car["armor"])
+	var key := G.car_tex_key()
 	var lift := jump_height() if active else 0.0
+	if G.car_model() == "saucer":
+		lift += 3.0 + sin(t * 3.0) * 1.5   # it hovers!
 	var mod := Color.WHITE
 	if car_busted():
 		mod = Color(0.6, 0.6, 0.6)

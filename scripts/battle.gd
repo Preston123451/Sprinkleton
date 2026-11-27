@@ -39,6 +39,11 @@ var boss_used := {}
 var night := false
 var dmg_pops: Array = []
 var result_text := ""
+# online co-op
+var bid := 0
+var net_turn := 1
+var stage := 1
+var waiting := false
 
 
 func _ready() -> void:
@@ -47,12 +52,28 @@ func _ready() -> void:
 
 
 # ================================================================== ENTRY
-func fight(id: String, is_night: bool = true) -> String:
+func fight(id: String, is_night: bool = true, battle_id: int = 0, joined: bool = false) -> String:
 	eid = id
+	bid = battle_id
+	stage = 1
+	net_turn = 1
+	waiting = false
 	var d: Dictionary = Data.ENEMIES[id]
 	e = {"name": d["name"], "sprite": d["sprite"], "hp": d["hp"], "max": d["hp"], "atk": d["atk"], "chill": 0}
 	if id == "boss":
 		e["atk"] = 11
+	if bid > 0:
+		# multiplayer: tougher, and the host keeps the real HP / chill
+		e["atk"] = int(e["atk"]) + (2 if id == "boss" else 1)
+		var st: Dictionary = Net.battles.get(bid, {})
+		if not st.is_empty():
+			e["hp"] = int(st["hp"])
+			e["max"] = int(st["max"])
+			e["chill"] = int(st["chill"])
+			net_turn = int(st["turn"])
+			stage = int(st.get("stage", 1))
+			if stage == 2:
+				_make_mega()
 	night = is_night
 	sel = 0
 	turn = 0
@@ -71,8 +92,18 @@ func fight(id: String, is_night: bool = true) -> String:
 	G.ui.clear_toasts()
 	flavor = d["flavor"][0]
 	await G.ui.fade_to(0.0, 0.2)
-	await say(d["intro"])
+	if joined:
+		var stj: Dictionary = Net.battles.get(bid, {})
+		await say("You rush in to help %s! %s" % [stj.get("starter", "your friend"), d["intro"]])
+	else:
+		await say(d["intro"])
+	if bid > 0:
+		var names: Array = Net.battles.get(bid, {}).get("names", [])
+		if names.size() > 1:
+			await say("TEAM FIGHT! %s vs %s! (It's tougher with more players.)" % [" & ".join(PackedStringArray(names)), e["name"]])
 	var res := await _loop()
+	if bid > 0:
+		Net.battle_leave(bid)
 	G.ui.box_override = Rect2()
 	visible = false
 	state = ""
@@ -92,6 +123,8 @@ func _loop() -> String:
 		var done := ""
 		var acted := false
 		var mode := ""   # "bonk" / "chat" / "other"
+		var hp0: int = e["hp"]
+		var ch0: int = e["chill"]
 		while not acted:
 			var c := await _choose_main()
 			if c == 0:
@@ -139,6 +172,13 @@ func _loop() -> String:
 				var h: String = G.helpers.pick_random()
 				e["chill"] = min(100, e["chill"] + 15)
 				await say("Your friend %s cheers for you from the bushes! %s calms down a bit. (+15 Chill)" % [h, e["name"]])
+		if bid > 0:
+			if done == "flee":
+				return await _finish("flee")
+			var st: Dictionary = await _coop_sync(int(e["hp"]) - hp0, int(e["chill"]) - ch0, done)
+			done = str(st.get("result", ""))
+			if done == "":
+				pass
 		if done != "":
 			return await _finish(done)
 		# enemy turn
@@ -149,7 +189,7 @@ func _loop() -> String:
 			await _enemy_turn()
 			if G.hp <= 0:
 				G.hp = 0
-				await say("Oof! You're all out of HP...")
+				await say("Oof! You're all out of HP..." + (" Your friends will have to finish without you!" if bid > 0 and Net.battles.get(bid, {}).get("parts", []).size() > 1 else ""))
 				return "lose"
 		var fl: Array = d["flavor"]
 		flavor = fl.pick_random()
@@ -181,6 +221,52 @@ func _finish(done: String) -> String:
 	elif done == "flee":
 		await say("You ran away! Your legs are very fast. Like, impressively fast.")
 	return done
+
+
+# ================================================================== ONLINE CO-OP
+func _coop_sync(dhp: int, dchill: int, done: String) -> Dictionary:
+	waiting = true
+	state = "wait"
+	var st: Dictionary = await Net.battle_turn(bid, net_turn, dhp, dchill, done)
+	waiting = false
+	if st.has("hp"):
+		e["hp"] = int(st["hp"])
+		e["max"] = int(st["max"])
+		e["chill"] = int(st["chill"])
+		net_turn = int(st.get("turn", net_turn + 1))
+		if int(st.get("stage", 1)) > stage:
+			stage = int(st["stage"])
+			await _stage_two()
+	return st
+
+
+func _make_mega() -> void:
+	e["name"] = "MEGA GRUMBLECANE"
+	e["atk"] = int(e["atk"]) + 3
+	boss_used = {}
+
+
+func _stage_two() -> void:
+	shake = 0.6
+	flash = 0.5
+	Sfx.play("crash")
+	await say("General Grumblecane: ENOUGH! You think you can beat me with your FRIENDS?! Then I'll get... BIGGER!")
+	_make_mega()
+	shake = 0.8
+	flash = 0.6
+	Sfx.play("bell", 0.7)
+	await say("Grumblecane slurps a whole bucket of peppermint syrup and grows THREE TIMES TALLER! STAGE 2: MEGA GRUMBLECANE!")
+
+
+func waiting_names() -> String:
+	var st: Dictionary = Net.battles.get(bid, {})
+	var out := []
+	var parts: Array = st.get("parts", [])
+	var acted: Array = st.get("acted", [])
+	for p in parts:
+		if not (p in acted) and p != Net.my_id:
+			out.append(str(Net.roster.get(p, "?")))
+	return ", ".join(PackedStringArray(out))
 
 
 # ================================================================== MAIN MENU
@@ -451,10 +537,12 @@ func _enemy_turn() -> void:
 	dodge_len = 4.5
 	arena = Rect2(320 - 85, 160, 170, 92)
 	if eid == "boss":
-		dodge_len = 6.0
+		dodge_len = 6.0 if stage == 1 else 7.0
 		arena = Rect2(320 - 120, 158, 240, 96)
-		if e["hp"] < e["max"] * 0.5 and e["chill"] < 60:
+		if stage == 2 or (e["hp"] < e["max"] * 0.5 and e["chill"] < 60):
 			pattern2 = pats.pick_random()
+			while pattern2 == pattern and pats.size() > 1:
+				pattern2 = pats.pick_random()
 	elif eid == "pete" or eid == "marsh" or eid == "donut":
 		dodge_len = 5.0
 	soul = arena.get_center()
@@ -682,6 +770,15 @@ func _draw() -> void:
 			var lines := Art.wrap("* " + flavor, 44)
 			for li in min(3, lines.size()):
 				Art.draw_text(self, TEXT_BOX.position + Vector2(16, 16 + li * 20), lines[li], Color("fffaf0"), 2)
+	elif state == "wait":
+		_panel(TEXT_BOX)
+		var wn := waiting_names()
+		Art.draw_text(self, TEXT_BOX.position + Vector2(16, 16), "Waiting for %s..." % (wn if wn != "" else "your team"), Color("fffaf0"), 2)
+		Art.draw_text(self, TEXT_BOX.position + Vector2(16, 44), "Everyone picks a move, then the enemy attacks!", Color("a898c0"), 1)
+		for i in 3:
+			draw_circle(TEXT_BOX.position + Vector2(530 + i * 14, 70), 4, Color("ff5fa2") if int(t * 4.0) % 3 == i else Color("6a4a7a"))
+	if bid > 0 and stage == 2:
+		Art.draw_text(self, Vector2(470, 12), "STAGE 2!", Color("ff5f7a"), 2, true)
 	# player bar
 	var py := 262.0
 	Art.draw_text(self, Vector2(30, py), G.player_name.to_upper(), Color("fffaf0"), 2)
@@ -720,7 +817,7 @@ func _draw_enemy() -> void:
 	var tx: Texture2D = Art.tex.get(e.get("sprite", ""))
 	if tx == null:
 		return
-	var sc := 6.0 if eid != "boss" else 5.0
+	var sc := 6.0 if eid != "boss" else (5.0 if stage == 1 else 6.4)
 	var sz := Vector2(tx.get_width(), tx.get_height()) * sc
 	var bob := sin(t * 2.5) * 4.0
 	var off := Vector2(randf_range(-6, 6), 0) if shake > 0 else Vector2.ZERO
@@ -732,6 +829,8 @@ func _draw_enemy() -> void:
 		mod = Color(3, 3, 3)
 	if e.get("chill", 0) >= 100:
 		mod = mod * Color(1.0, 1.0, 0.85)
+	if stage == 2:
+		mod = mod * Color(1.3, 0.7, 0.75)
 	draw_texture_rect(tx, Rect2(base, sz), false, mod)
 	if e.get("chill", 0) >= 100:
 		Art.draw_text(self, base + Vector2(sz.x - 10, 10 + sin(t * 4) * 4), "♥", Color("ff8fb0"), 3, true)

@@ -149,7 +149,7 @@ func on_morning() -> void:
 			G.xset("bank", b + interest)
 			notes.append("Bank interest: +%d coins (saved in the bank)." % interest)
 	# stocks
-	var news := _update_stocks()
+	var news := "" if (Net.active and not Net.is_host) else _update_stocks()   # online: host moves the market
 	if news != "":
 		notes.append("CANDY NEWS: " + news)
 	# businesses

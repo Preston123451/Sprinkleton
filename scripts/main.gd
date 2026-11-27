@@ -88,38 +88,190 @@ func go_title() -> void:
 			ui.toast(updater.just_updated, Color("8ef04a"))
 		await updater.run_title_flow()
 	while true:
-		var opts := ["New Game"]
-		if G.has_save():
-			opts.append("Continue")
-		opts.append_array(["How to Play", "Music On/Off", "Quit"])
+		var opts := ["Single Player", "Multiplayer", "How to Play", "Music On/Off", "Quit"]
 		ui.box_override = Rect2()
 		var i = await ui.menu("SPRINKLETON", opts, [], [], false, 0, 150.0)
 		var pick: String = opts[i]
-		if pick == "New Game":
-			if G.has_save():
-				var c = await ui.ask("", "Start a new game? Your old save will be replaced when you next save.", ["Yes!", "No"])
-				if c != 0:
-					continue
-			title_running = false
-			await new_game()
-			return
-		elif pick == "Continue":
-			if G.load_game():
+		if pick == "Single Player":
+			if await slot_menu():
 				title_running = false
-				await continue_game()
 				return
-			ui.toast("Couldn't load the save!", Color("ff6a6a"))
+		elif pick == "Multiplayer":
+			if await mp_menu():
+				title_running = false
+				return
 		elif pick == "How to Play":
 			await ui.say("", "You're a kid, lost in SPRINKLETON, a city made of candy. Every night at 9 PM the CANDY RUMBLE starts, and candy folk roam the streets looking for a fight!")
 			await ui.say("", "Earn coins at the Fizzy Pop soda bar. Buy gear, a house (nobody can break in!), and a go-kart. Upgrade the kart's Speed, Armor, and Gas Tank. You'll need all three.")
 			await ui.say("", "In battle: BONK to attack (press Z when the line hits the middle), or CHAT until they're chill, then befriend them. Dodge candy on enemy turns!")
 			await ui.say("", "Survive a few nights, collect 4 clues, and find out who's behind the Rumble. Your choices matter: be kind, or be... bonky.")
+			await ui.say("", "MULTIPLAYER: one friend hosts a world, everyone else joins with the host's address. Story, time and the Team Sticker Book are shared. Money, items, karts and homes are your own (but you can share a home!).")
 			await ui.say("", "Controls: Arrows/WASD move. Z = OK/talk. X = back/run. C = menu. F = hop in/out of your kart.")
 		elif pick == "Music On/Off":
 			Sfx.toggle_mute()
 		elif pick == "Quit":
 			get_tree().quit()
 			return
+
+
+func _fmt_time(sec: float) -> String:
+	var m := int(sec / 60.0)
+	return "%dh %02dm" % [int(m / 60), m % 60] if m >= 60 else "%dm" % m
+
+
+## Single-player save slots. Returns true when a game was started.
+func slot_menu() -> bool:
+	while true:
+		var rows := []
+		var right := []
+		var descs := []
+		for s in range(1, G.SLOT_COUNT + 1):
+			var info := G.slot_info("sp", s)
+			if info.is_empty():
+				rows.append("Slot %d:  - empty -" % s)
+				right.append("NEW")
+				descs.append("Start a brand new adventure in this slot.")
+			else:
+				var age_txt: String = ["Kid", "Teen", "Adult"][clampi(int(info["age"]), 0, 2)]
+				rows.append("Slot %d:  %s" % [s, info["name"]])
+				right.append("Day %d" % int(info["day"]))
+				descs.append("%s, played %s%s" % [age_txt, _fmt_time(float(info["play_time"])), "  ★ Rumble ended!" if info["done"] else ""])
+		rows.append("Back")
+		right.append("")
+		descs.append("")
+		var i = await ui.menu("SINGLE PLAYER - pick a save slot", rows, right, descs)
+		if i < 0 or i >= G.SLOT_COUNT:
+			return false
+		var slot_i: int = i + 1
+		var info2 := G.slot_info("sp", slot_i)
+		if info2.is_empty():
+			G.use_slot("sp", slot_i)
+			await new_game()
+			return true
+		var c = await ui.ask("", "Slot %d: %s, Day %d." % [slot_i, info2["name"], int(info2["day"])], ["Continue", "Delete", "Back"])
+		if c == 0:
+			G.use_slot("sp", slot_i)
+			if G.load_game():
+				await continue_game()
+				return true
+			ui.toast("Couldn't load that save!", Color("ff6a6a"))
+		elif c == 1:
+			var c2 = await ui.ask("", "Delete Slot %d (%s) forever? This can't be undone in the game." % [slot_i, info2["name"]], ["Keep it!", "Delete it"])
+			if c2 == 1:
+				G.delete_slot("sp", slot_i)
+				Sfx.play("back")
+				ui.toast("Slot %d deleted." % slot_i, Color("ffb0b0"))
+	return false
+
+
+func _mp_settings() -> Dictionary:
+	var p := "user://%smp_settings.json" % ("TEST_ONLY_" if G.test_mode else "")
+	var d = G._read_save(p)
+	return d if d != null else {}
+
+
+func _save_mp_settings(d: Dictionary) -> void:
+	var p := "user://%smp_settings.json" % ("TEST_ONLY_" if G.test_mode else "")
+	G.write_json_safely(p, p.replace(".json", ".bak.json"), d)
+
+
+## Multiplayer: host a world or join a friend. Returns true when a game was started.
+func mp_menu() -> bool:
+	while true:
+		var i = await ui.menu("MULTIPLAYER", ["Host a game", "Join a friend", "How it works", "Back"], [], [
+			"Start (or continue) a multiplayer world. Friends join you.",
+			"Type your friend's address to join their world.",
+			"", ""])
+		if i < 0 or i == 3:
+			return false
+		if i == 2:
+			await ui.say("", "One player HOSTS: their computer keeps the world and its save. Up to 3 friends can JOIN with the host's address.")
+			await ui.say("", "Same Wi-Fi? Join with the address shown on the host's screen. Over the internet, the game tries to open the host's router port by itself. If that doesn't work, the host can forward UDP port %d, or everyone can use a free app like Tailscale or ZeroTier." % Net.PORT)
+			await ui.say("", "Shared: story, clues, time of day, the Team Sticker Book. Your own: money, items, kart, smarts, age, jobs. Fights are harder, friends nearby jump in to help, and the final boss has a SECOND STAGE!")
+			continue
+		var st := _mp_settings()
+		var nm := str(st.get("name", ""))
+		if nm == "" or (await ui.ask("", "Play as %s?" % nm, ["Yes", "Change name"])) == 1:
+			nm = await ui.enter_name("Your multiplayer name?")
+			st["name"] = nm
+			_save_mp_settings(st)
+		if i == 0:
+			if await _host_menu(nm):
+				return true
+		else:
+			var addr := str(st.get("last_address", ""))
+			if addr == "" or (await ui.ask("", "Join %s again?" % addr, ["Yes", "Different address"])) == 1:
+				addr = await ui.enter_name("Host's address (like 192.168.1.20)", 40)
+			st["last_address"] = addr
+			_save_mp_settings(st)
+			ui.toast("Connecting to %s..." % addr, Color("ffe066"))
+			var err: String = await Net.join(addr, nm)
+			if err != "":
+				await ui.say("", err)
+				continue
+			await _enter_mp_world()
+			return true
+	return false
+
+
+func _host_menu(nm: String) -> bool:
+	var rows := []
+	var right := []
+	for s in range(1, G.SLOT_COUNT + 1):
+		var info := G.slot_info("mp", s)
+		if info.is_empty():
+			rows.append("World %d:  - new world -" % s)
+			right.append("NEW")
+		else:
+			rows.append("World %d:  %s" % [s, info["name"]])
+			right.append("Day %d" % int(info["day"]))
+	rows.append("Back")
+	right.append("")
+	var i = await ui.menu("HOST - pick a multiplayer world", rows, right)
+	if i < 0 or i >= G.SLOT_COUNT:
+		return false
+	var slot_i: int = i + 1
+	var info2 := G.slot_info("mp", slot_i)
+	if not info2.is_empty():
+		var c = await ui.ask("", "%s (Day %d). Players: %s" % [info2["name"], int(info2["day"]), ", ".join(PackedStringArray(info2["players"]))], ["Host it!", "Delete world", "Back"])
+		if c == 1:
+			var c2 = await ui.ask("", "Delete %s forever? Everyone's progress in it will be gone." % info2["name"], ["Keep it!", "Delete it"])
+			if c2 == 1:
+				G.delete_slot("mp", slot_i)
+			return false
+		if c != 0:
+			return false
+	var err: String = Net.host_world(slot_i, nm)
+	if err != "":
+		await ui.say("", err)
+		return false
+	Net.save_world()
+	await _enter_mp_world()
+	var ips: Array = Net.local_ips()
+	ui.toast("Hosting! Friends on your Wi-Fi join with: %s" % (", ".join(PackedStringArray(ips)) if ips.size() > 0 else "your IP address"), Color("8ef04a"))
+	return true
+
+
+func _enter_mp_world() -> void:
+	world.rumblers.clear()
+	world.shots.clear()
+	world.driving = false
+	if Net.is_new_player():
+		G.mode = "intro"
+		world.busy = true
+		await S.intro()
+		world.busy = false
+		G.clear_input()
+	else:
+		await continue_game()
+
+
+## Leave any game (multiplayer included) and show the title screen.
+func back_to_title() -> void:
+	if Net.active:
+		await Net.leave()
+	title_running = false
+	go_title()
 
 
 func new_game() -> void:
@@ -158,11 +310,29 @@ func continue_game() -> void:
 
 
 func fight(id: String, is_night: bool) -> String:
-	var r: String = await battle.fight(id, is_night)
+	var bid := 0
+	if Net.active:
+		bid = await Net.battle_begin(id, is_night)
+	var r: String = await battle.fight(id, is_night, bid)
 	G.mode = "world"
 	world.update_music()
 	G.clear_input()
 	return r
+
+
+## A friend started a fight near us (online): jump in.
+func fight_coop(id: String, is_night: bool, bid: int) -> void:
+	var st: Dictionary = Net.battles.get(bid, {})
+	if st.is_empty() or str(st.get("result", "")) != "":
+		return
+	var r: String = await battle.fight(id, is_night, bid, true)
+	G.mode = "world"
+	world.update_music()
+	G.clear_input()
+	if r == "lose":
+		await S.lose_wake("You got a SUGAR CRASH! Your friends carry you off...")
+	elif id == "boss" and (r == "bonk" or r == "friend"):
+		await S.ending(r)
 
 
 func play_job() -> int:

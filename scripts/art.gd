@@ -218,6 +218,101 @@ const CAR := [
 	"................",
 ]
 
+const CAR_JEEP := [
+	"................",
+	"................",
+	"...kkkkkkkk.....",
+	"...k......k.....",
+	"...k.kkk..k.....",
+	"...kkhhhk.k.....",
+	"...kkssek.k.....",
+	".kkkkkkkkkkkkk..",
+	"kgggggggggggcgk.",
+	"kgggggggggggggyk",
+	"kGGGGgggggGGGGgk",
+	"kkkkkkggggkkkkkk",
+	".kdddkkkkkkdddk.",
+	".kdkdk....kdkdk.",
+	"..kkk......kkk..",
+	"................",
+]
+
+const CAR_RACER := [
+	"................",
+	"................",
+	"................",
+	"................",
+	"kk..............",
+	"kgk.....kkk.....",
+	"kgk....khhhk....",
+	"kgkkkkkkssekkk..",
+	"kggggggggggggwkk",
+	"kgGgggggggggggyk",
+	"kGGGGGGGGGGGGGGk",
+	"kkdkkkkkkkkkdkkk",
+	".kdddk....kdddk.",
+	"..kkk......kkk..",
+	"................",
+	"................",
+]
+
+const CAR_TRUCK := [
+	"................",
+	"................",
+	"..........kkkk..",
+	"..........kcck..",
+	"..........kcck..",
+	"..........kkkkk.",
+	"kkkkkkkkkkkgggk.",
+	"kGGGGGGGGkggggk.",
+	"kgggggggggggggyk",
+	"kgggggggggggggyk",
+	"kGGGGGGGGGGGGGGk",
+	"kkkdddkkkkkdddkk",
+	"..kdkdk...kdkdk.",
+	"..kkkkk...kkkkk.",
+	"................",
+	"................",
+]
+
+const CAR_LIMO := [
+	"........................",
+	"........................",
+	"........................",
+	"........................",
+	"......kkkkkkkkkkk.......",
+	".....kcccckcccckck......",
+	"....kccccckcccckcck.....",
+	"kkkkkkkkkkkkkkkkkkkkkkk.",
+	"kgggggggggggggggggggggyk",
+	"kgwgggggggggggggggggwggk",
+	"kGGGGGGGGGGGGGGGGGGGGGGk",
+	"kkkdddkkkkkkkkkkkkdddkkk",
+	"..kdkdk..........kdkdk..",
+	"...kkk............kkk...",
+	"........................",
+	"........................",
+]
+
+const CAR_SAUCER := [
+	"................",
+	"................",
+	"......kkkk......",
+	".....kccwck.....",
+	"....kcckhcck....",
+	"....kccsseck....",
+	"...kkkkkkkkkk...",
+	".kkggggggggggkk.",
+	"kgygggygggygggyk",
+	"kGGGGGGGGGGGGGGk",
+	".kkGGGGGGGGGGkk.",
+	"...kkkkkkkkkk...",
+	".....yy..yy.....",
+	"....y......y....",
+	"................",
+	"................",
+]
+
 const BASE_PAL := {
 	"k": "1d1424", "w": "fffaf0", "e": "1d1424", "b": "ff8fb0", "m": "8a3048",
 	"y": "ffe066", "c": "7fd8ff", "d": "6b6b7a", "B": "1d1424", "H": "3b2f6b", "r": "e8364f",
@@ -401,6 +496,11 @@ func _build_sprites() -> void:
 	var car_cols := ["", "e8364f", "ff9a2a", "4a8aff", "ffd030"]
 	for a in range(1, 5):
 		tex["car_%d" % a] = make_tex(CAR, {"g": car_cols[a], "G": "5a2a3a", "s": "ffd2a6", "h": "5a3420"})
+	tex["car_jeep"] = make_tex(CAR_JEEP, {"g": "ff9a2a", "G": "b8641a", "s": "ffd2a6", "h": "5a3420"})
+	tex["car_racer"] = make_tex(CAR_RACER, {"g": "d8283c", "G": "8a1424", "s": "ffd2a6", "h": "5a3420"})
+	tex["car_truck"] = make_tex(CAR_TRUCK, {"g": "ff9ad0", "G": "c86a9a", "s": "ffd2a6", "h": "5a3420"})
+	tex["car_limo"] = make_tex(CAR_LIMO, {"g": "fff0fa", "G": "d8a8c8", "s": "ffd2a6", "h": "5a3420"})
+	tex["car_saucer"] = make_tex(CAR_SAUCER, {"g": "a8b8c8", "G": "6a7a8a", "s": "ffd2a6", "h": "5a3420"})
 	# battle soul: a tiny gumdrop
 	tex["soul"] = make_tex([
 		"..kk..", ".kyyk.", "kywyyk", "kyyyyk", "kyyyyk", ".kkkk.",

@@ -293,9 +293,14 @@ func _rm_tree(path: String) -> void:
 ## Copies the save + its backup into user://backups/<time>_v<version>/. Never moves or edits them.
 func _backup_saves() -> bool:
 	var files := []
-	for p in [G.SAVE_PATH, G.BACKUP_PATH]:
+	for p in [G.LEGACY_SAVE, G.LEGACY_BACKUP]:
 		if FileAccess.file_exists(p):
 			files.append(p)
+	var sd := DirAccess.open("user://slots")
+	if sd:
+		for fn in sd.get_files():
+			if fn.ends_with(".json"):
+				files.append("user://slots/" + fn)
 	if files.is_empty():
 		return true
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")

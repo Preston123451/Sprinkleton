@@ -93,8 +93,8 @@ func show_banner(title: String, sub: String = "", col: Color = Color("ffe066"), 
 	await _banner_done
 
 
-func enter_name(title: String = "What's your name?") -> String:
-	name_mode = {"text": "", "title": title}
+func enter_name(title: String = "What's your name?", max_len: int = 10) -> String:
+	name_mode = {"text": "", "title": title, "max": max_len}
 	var r = await _name_done
 	return str(r)
 
@@ -136,7 +136,7 @@ func _input(event: InputEvent) -> void:
 			name_mode["text"] = s.substr(0, max(0, s.length() - 1))
 			Sfx.play("back")
 		elif k.unicode >= 32 and k.unicode < 127:
-			if (name_mode["text"] as String).length() < 10:
+			if (name_mode["text"] as String).length() < int(name_mode.get("max", 10)):
 				name_mode["text"] += char(k.unicode)
 				Sfx.play("blip")
 		get_viewport().set_input_as_handled()
@@ -490,11 +490,39 @@ func _draw_minimap() -> void:
 		var cp: Vector2 = box.position + (w.car_pos() / 16.0 - src.position) * k
 		if box.has_point(cp):
 			draw_rect(Rect2(cp - Vector2(2, 2), Vector2(5, 4)), Color("7fd8ff"))
+	# online friends: a dot with their name (inside a building = at its door)
+	if Net.active:
+		for rid in Net.remotes:
+			var rp: Dictionary = Net.remotes[rid]
+			var rt := _remote_tile(rp)
+			if rt.x < 0:
+				continue
+			var mp2 := box.position + (rt - src.position) * k
+			mp2.x = clamp(mp2.x, box.position.x + 3, box.end.x - 3)
+			mp2.y = clamp(mp2.y, box.position.y + 3, box.end.y - 3)
+			draw_circle(mp2, 3.0, Color("1d1424"))
+			draw_circle(mp2, 2.2, Color("7fd8ff"))
+			var nm := str(rp.get("name", "?"))
+			Art.draw_text(self, mp2 + Vector2(-Art.text_width(nm, 1) / 2.0, -11), nm, Color("7fd8ff"), 1, true)
 	# player
 	var pp := box.position + (ptile - src.position) * k
 	draw_circle(pp, 3.5, Color("1d1424"))
 	draw_circle(pp, 2.5, Color("ffffff") if int(t * 3) % 2 == 0 else Color("ffe066"))
 	Art.draw_text(self, box.position + Vector2(3, box.size.y - 9), "M: map", Color(1, 1, 1, 0.7), 1, true)
+
+
+## Where an online friend is, in map tiles (or (-1,-1) if unknown).
+func _remote_tile(rp: Dictionary) -> Vector2:
+	if not rp.has("pos"):
+		return Vector2(-1, -1)
+	var area := str(rp.get("area", ""))
+	if area == "out":
+		return (rp["pos"] as Vector2) / 16.0
+	var w = G.world
+	if w and w.bld_by_id.has(area):
+		var d: Vector2i = w.building_door(area)
+		return Vector2(d) + Vector2(0.5, 1.0)
+	return Vector2(-1, -1)
 
 
 func _draw_full_map() -> void:
@@ -539,6 +567,16 @@ func _draw_full_map() -> void:
 		var cp: Vector2 = origin + w.car_pos() / 16.0 * sc
 		draw_rect(Rect2(cp - Vector2(4, 3), Vector2(8, 6)), Color("7fd8ff"))
 		Art.draw_text(self, cp + Vector2(6, -4), "kart", Color("7fd8ff"), 1)
+	if Net.active:
+		for rid in Net.remotes:
+			var rp: Dictionary = Net.remotes[rid]
+			var rt := _remote_tile(rp)
+			if rt.x < 0:
+				continue
+			var rmp := origin + rt * sc
+			draw_circle(rmp, 5, Color("1d1424"))
+			draw_circle(rmp, 3.8, Color("7fd8ff"))
+			Art.draw_text(self, rmp + Vector2(7, -4), str(rp.get("name", "?")), Color("7fd8ff"), 1, true)
 	var ppos: Vector2 = w.pos
 	if G.area != "out":
 		var d: Vector2i = w.building_door(G.area)
