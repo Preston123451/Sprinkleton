@@ -6,6 +6,7 @@ config_version=5
 config/name="Sprinkleton"
 config/description="Lost in a candy city. Survive the nightly Candy Rumble and find out who's behind it."
 run/main_scene="res://main.tscn"
+config/icon="res://icon.png"
 config/features=PackedStringArray("4.7")
 
 [autoload]

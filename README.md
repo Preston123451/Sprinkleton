@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.png" alt="Sprinkleton: the Candy Rumble" width="720"></p>
+
 # Sprinkleton — the Candy Rumble
 
 A kid-friendly 2D candy-city RPG made in Godot 4.7. You're a kid who got off the bus in the
@@ -92,6 +94,7 @@ Speedway racers.
 
 ## Developer notes
 - All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
+- The logo and app icon are generated too: `python3 tools/make_logo.py` (needs Pillow) rewrites `logo.png` and `icon.png`.
 - Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`;
   `--gpsim` prints a Grand Prix balance sweep).
   Tests use their own TEST_ONLY save file and never touch the real save.

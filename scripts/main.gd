@@ -19,6 +19,7 @@ var credit_lines: Array = []
 var credit_t := 0.0
 var sprinkles: Array = []
 var title_running := false
+var logo_tex: Texture2D
 
 
 func _ready() -> void:
@@ -253,9 +254,15 @@ func _draw_title() -> void:
 			draw_rect(Rect2(bx + 10, 360 - bh - 50 + wy, 8, 8), Color("ffe9a0"))
 			draw_rect(Rect2(bx + 30, 360 - bh - 50 + wy, 8, 8), Color("ffe9a0"))
 	var wob := sin(t * 2.0) * 4.0
-	Art.draw_text_centered(self, 324, 54 + wob, "SPRINKLETON", Color("1d1424"), 7)
-	Art.draw_text_centered(self, 320, 50 + wob, "SPRINKLETON", Color("ffe066"), 7)
-	Art.draw_text_centered(self, 320, 118, "~ the Candy Rumble ~", Color("fffaf0"), 2, true)
+	if logo_tex == null and ResourceLoader.exists("res://logo.png"):
+		logo_tex = load("res://logo.png")
+	if logo_tex:
+		# 262x84 pixel-art logo at 1.5x (crisp 3x on the 1280x720 window)
+		draw_texture_rect(logo_tex, Rect2(Vector2(320 - 196.5, 8 + wob), Vector2(393, 126)), false)
+	else:
+		Art.draw_text_centered(self, 324, 54 + wob, "SPRINKLETON", Color("1d1424"), 7)
+		Art.draw_text_centered(self, 320, 50 + wob, "SPRINKLETON", Color("ffe066"), 7)
+		Art.draw_text_centered(self, 320, 118, "~ the Candy Rumble ~", Color("fffaf0"), 2, true)
 	# lineup
 	var looks := ["player", "gummy", "pip", "taffy", "boss", "choco", "fizz", "sour"]
 	for i in looks.size():
@@ -267,7 +274,7 @@ func _draw_title() -> void:
 		var x := 60 + i * 70.0
 		var y: float = 330 - sz.y - absf(sin(t * 3.0 + i)) * 6
 		draw_texture_rect(tex, Rect2(Vector2(x, y), sz), false)
-	Art.draw_text(self, Vector2(8, 346), "v0.3", Color(1, 1, 1, 0.5), 1)
+	Art.draw_text(self, Vector2(8, 346), "v0.5", Color(1, 1, 1, 0.5), 1)
 
 
 func _draw_credits() -> void:
