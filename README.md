@@ -6,8 +6,16 @@ A kid-friendly 2D candy-city RPG made in Godot 4.7. You're a kid who got off the
 wrong town. Every night at 9 PM the **Candy Rumble** starts. Survive, make friends, and find
 out who's behind it.
 
-## Play
-    ./play.sh            (or "Sprinkleton" in your app menu)
+## Download & play
+Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
+no install needed:
+- **Windows:** download `Sprinkleton-v0.5-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+  (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
+- **Linux:** download `Sprinkleton-v0.5-Linux.tar.gz`, extract it, run `Sprinkleton.x86_64`.
+
+### Run from source
+Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and press Play
+(or run `./play.sh`).
 
 ## Controls
 | Action | Keys |
