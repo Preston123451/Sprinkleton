@@ -9,13 +9,14 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Windows:** download `Sprinkleton-v0.5-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v0.5.1-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
-- **Linux:** one command installs it (adds it to your app menu, no sudo):
+- **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
+  to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v0.5-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v0.5.1-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Run from source
