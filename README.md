@@ -9,14 +9,14 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Windows:** download `Sprinkleton-v0.7.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v0.8.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v0.7.0-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v0.8.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -102,6 +102,19 @@ Speedway racers.
 | Use item | Z |
 | Sugar Boost | X |
 
+## v0.8: Decorate your home
+- **Interior Iris** at Doughnut Homes sells 20 pieces of furniture and decorations: plants, rugs, sofas,
+  bookshelves, a study desk, TVs, fridges, an arcade cabinet, an aquarium, a soda fountain, a mini kitchen,
+  a gumball machine, a Marshmallow Sculpture, a Giant Gold Trophy, a Mini Gummysaurus and a solid-gold
+  Grumblecane statue.
+- Inside a home you own, open the Menu and pick **Decorate Home**: move the cursor, press Z to place
+  (green = OK, red = not allowed), or pick pieces back up to move them. You can't block your own way.
+- Lots of it **does something**: the desk and bookshelf give +1 Smarts a day, the soda fountain heals you
+  fully, the mini kitchen cooks a Choco Bar, the candy display and gumball machine give daily treats, the
+  arcade cabinet plays at home.
+- Every piece makes your home **cozier**, and a cozy home gives you bonus Jolly every morning.
+- 2 new stickers. In multiplayer your furniture is your own.
+
 ## v0.7: Online multiplayer, save slots & new cars
 - **Online multiplayer (up to 4 players).** Title screen > Multiplayer. One player **hosts** a world and
   friends **join** with the host's address.
@@ -142,7 +155,7 @@ Speedway racers.
 ## Developer notes
 - All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
 - The logo and app icon are generated too: `python3 tools/make_logo.py` (needs Pillow) rewrites `logo.png` and `icon.png`.
-- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--savecompat`;
+- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--savecompat`;
   multiplayer: run `-- --autotest --mp-host --mp-port=24611` and `-- --autotest --mp-join=127.0.0.1 --mp-port=24611` together;
   `--gpsim` prints a Grand Prix balance sweep).
   Tests use their own TEST_ONLY save file and never touch the real save.

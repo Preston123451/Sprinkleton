@@ -14,7 +14,7 @@ enum { GRASS, ROAD, SIDEWALK, WATER, TREE, BUSH, FLOWER, SAND, BRIDGE, BLDG, DOO
 	SHELF, TURRET, BUS_SIGN, DIRT, LOLLI_TREE, MINT_FENCE, CRYSTAL, TV, FRIDGE, ARCADE, TOOLS, CANDY_SHELF,
 	SODA_TABLE, FLOOR_TILE, FLOOR_METAL, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
 	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM,
-	TRAIL, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, STUMP }
+	TRAIL, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, STUMP, FURNI }
 
 const TILE_TEX := {
 	GRASS: "grass", ROAD: "road", SIDEWALK: "sidewalk", WATER: "water", TREE: "tree", BUSH: "bush",
@@ -28,12 +28,12 @@ const TILE_TEX := {
 	BELL: "bell", BOARD: "board", DESK: "desk", CONVEYOR: "conveyor", STOVE: "stove", MAILBOX: "mailbox",
 	PAINTING: "painting", PEDESTAL: "pedestal", PLAQUE: "plaque", CASE: "case", AQUARIUM: "aquarium",
 	TRAIL: "trail", MUSHROOM: "mushroom", LOG: "log", CAMPFIRE: "campfire", BERRY: "berry", STAMP: "stamp",
-	TELESCOPE: "telescope", FALLS: "falls", STUMP: "stump",
+	TELESCOPE: "telescope", FALLS: "falls", STUMP: "stump", FURNI: "furni",
 }
 const SOLID := [WATER, TREE, BUSH, BLDG, DOOR, FENCE, CANYON, GATE, WALL, COUNTER, ROCK, PUMP, BENCH, LAMP,
 	POT, BED, TABLE, SHELF, TURRET, BUS_SIGN, LOLLI_TREE, MINT_FENCE, CRYSTAL, TV, FRIDGE, ARCADE, TOOLS,
 	CANDY_SHELF, SODA_TABLE, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
-	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS]
+	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, FURNI]
 
 # Buildings: x,y = top-left tile, door at bottom-center.
 const BUILDINGS := [
@@ -101,7 +101,7 @@ const INTERIORS := {
 		"npc": [["nana", 4, 2, "nana", "Nana Nougat"]]},
 	"realtor": {"w": 12, "h": 8, "floor": FLOOR_TILE, "wall": WALL,
 		"obj": [[COUNTER, 3, 3, 6, 1], [POT, 1, 2], [POT, 10, 2], [SHELF, 10, 5]],
-		"npc": [["toffee", 6, 2, "toffee", "Mr. Toffee"]]},
+		"npc": [["toffee", 6, 2, "toffee", "Mr. Toffee"], ["iris", 2, 6, "iris", "Interior Iris"]]},
 	"snack": {"w": 12, "h": 8, "floor": FLOOR_TILE, "wall": WALL,
 		"obj": [[COUNTER, 3, 3, 6, 1], [CANDY_SHELF, 1, 2], [FRIDGE, 10, 2], [CANDY_SHELF, 1, 5], [CANDY_SHELF, 10, 5]],
 		"npc": [["chip", 6, 2, "chip", "Chip"]]},
@@ -560,6 +560,7 @@ func build_interior(id: String) -> void:
 		for yy in range(o[2], o[2] + oh):
 			for xx in range(o[1], o[1] + ow):
 				tiles[yy * w + xx] = o[0]
+	D.apply_to_interior(id, tiles, w, h)   # your furniture
 	interior = {"id": id, "w": w, "h": h, "tiles": tiles}
 
 
@@ -969,6 +970,8 @@ func _interact() -> void:
 		TELESCOPE: key = "telescope"
 		FALLS: key = "falls"
 		STUMP: key = "stump"
+		FURNI: key = "furni"
+		SODA_TABLE: key = "soda_table"
 		PEDESTAL: key = "pedestal"
 		PLAQUE: key = "plaque"
 		CASE: key = "case"
@@ -1259,7 +1262,7 @@ func _draw() -> void:
 				continue
 			var sp := to_screen(Vector2(tx * TS, ty * TS), c)
 			# under-layer for tiles that have transparent parts
-			if tt in [COUNTER, BED, TABLE, TV, POT, FRIDGE, SODA_TABLE, TOOLS, ARCADE, SHELF, CANDY_SHELF, RUG, EXIT, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX, PEDESTAL, PLAQUE, CASE, BENCH] and in_interior():
+			if tt in [COUNTER, BED, TABLE, TV, POT, FRIDGE, SODA_TABLE, TOOLS, ARCADE, SHELF, CANDY_SHELF, RUG, EXIT, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX, PEDESTAL, PLAQUE, CASE, BENCH, FURNI] and in_interior():
 				draw_texture_rect(Art.tile_tex(TILE_TEX[interior_floor()]), Rect2(sp, sz), false)
 			elif tt in [LAMP, BENCH, BUS_SIGN] and not in_interior():
 				var under := "grass"
@@ -1332,6 +1335,7 @@ func _draw() -> void:
 			var sy := fmod(i * 53.7 + t * (140.0 + (i % 5) * 20.0), 380.0) - 10.0
 			draw_rect(Rect2(sx, sy, 2, 6), cols[i % cols.size()])
 	J.draw_overlay(self, c)
+	D.draw_cursor(self, c)
 	# night overlay
 	if G.is_night() and not in_interior():
 		draw_rect(Rect2(0, 0, 640, 360), Color(0.06, 0.04, 0.22, 0.48))

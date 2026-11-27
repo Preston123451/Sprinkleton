@@ -191,6 +191,14 @@ func run() -> void:
 		if a.begins_with("--mp-join="):
 			await mp_join_test(a.substr(10))
 			return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--mapimg="):
+			map_image(a.substr(9))
+			get_tree().quit()
+			return
+	if OS.get_cmdline_user_args().has("--decor"):
+		await decor_test()
+		return
 	if OS.get_cmdline_user_args().has("--cars"):
 		await cars_test()
 		return
@@ -1575,3 +1583,167 @@ func cars_test() -> void:
 			print("  ", r)
 	print("CARS RESULTS: ", results.size(), " steps, ", fails, " problems")
 	get_tree().quit()
+
+
+func _press(a: String) -> void:
+	G.inject[a] = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func decor_test() -> void:
+	var W = G.world
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.coins = 50000
+	G.clock = 10 * 60
+	G.set_flag("own_cottage")
+	G.house = "cottage"
+	W.set_area("out", Vector2i(42, 32))
+	# shop: buy a plant from Iris
+	await _talk_in("realtor", "iris", ["ok", "ok", "ok", "cancel", "ok", "ok"], 40)
+	print("inventory after shop: ", D.inv(), " coins ", G.coins)
+	results.append(("OK " if int(D.inv().get("plant", 0)) >= 1 else "FAIL ") + "bought furniture from Iris")
+	# give a bunch more
+	for k in ["sofa", "desk", "gumball", "soda", "stove", "statue", "rug", "candy_shelf", "arcade", "aquarium", "table"]:
+		D.inv()[k] = int(D.inv().get(k, 0)) + 1
+	W.enter_building("cottage")
+	G.mode = "world"
+	# cursor-driven placement of the plant (cursor starts in front of the player)
+	auto = false
+	W.pos = Vector2(3 * 16 + 8, 5 * 16 + 12)
+	W.dir = "up"
+	var flow := {"done": false}
+	W.busy = true   # like the real Menu > Decorate Home (world.run)
+	var pf := func():
+		await D._place_flow("cottage")
+		flow["done"] = true
+	pf.call()
+	await get_tree().process_frame
+	await _press("ok")          # PLACE WHAT? -> first item (plant)
+	for i in 5:
+		await get_tree().process_frame
+	print("cursor on: ", D.cursor_on, " at ", D.cursor, " ok? '", D.can_place("cottage", D.cursor, "plant"), "'")
+	for i in 3:
+		await get_tree().process_frame     # let the cursor draw
+	await _press("ok")          # place it
+	for i in 10:
+		await get_tree().process_frame
+	auto = true
+	W.busy = false
+	print("placed: ", D.placed_in("cottage"), " flow done ", flow["done"])
+	results.append(("OK " if D.placed_in("cottage").size() == 1 else "FAIL ") + "placed with the cursor")
+	# place the rest automatically on any legal tile
+	var iw: int = W.interior["w"]
+	var ih: int = W.interior["h"]
+	for k in ["sofa", "desk", "gumball", "soda", "stove", "statue", "rug", "candy_shelf", "arcade", "aquarium", "table"]:
+		var done := false
+		for y in range(2, ih - 1):
+			for x in range(1, iw - 1):
+				if not done and D.can_place("cottage", Vector2i(x, y), k) == "":
+					D.placed_in("cottage").append([k, x, y])
+					D.inv()[k] = int(D.inv()[k]) - 1
+					D._rebuild()
+					done = true
+		if not done:
+			print("  no room for ", k)
+	print("cottage decor (", D.coziness("cottage"), "): ", D.placed_in("cottage"))
+	# reachability: every walkable tile + furniture still reachable
+	var bad := 0
+	var tiles: PackedByteArray = W.interior["tiles"]
+	var entry := Vector2i(int(iw / 2), ih - 2)
+	var seen := {entry: true}
+	var q := [entry]
+	while q.size() > 0:
+		var p: Vector2i = q.pop_front()
+		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = p + dv
+			if n.x < 0 or n.y < 0 or n.x >= iw or n.y >= ih or seen.has(n) or W.is_solid(n.x, n.y):
+				continue
+			seen[n] = true
+			q.append(n)
+	for y in range(2, ih - 1):
+		for x in range(1, iw - 1):
+			if not W.is_solid(x, y) and not seen.has(Vector2i(x, y)):
+				bad += 1
+	results.append(("OK " if bad == 0 else "FAIL ") + "room still fully walkable (%d stuck tiles)" % bad)
+	# the blocking rule: try to wall off the bed corner
+	var blocked := 0
+	for y in range(2, ih - 1):
+		for x in range(1, iw - 1):
+			var why := D.can_place("cottage", Vector2i(x, y), "table")
+			if why.contains("block") or why.contains("reach"):
+				blocked += 1
+	print("spots refused because they'd block something: ", blocked)
+	# sprites + interactions
+	print("sprites: ", X.decor_for("cottage").size())
+	results.append(("OK " if X.decor_for("cottage").size() >= 2 else "FAIL ") + "gumball + statue drawn as decorations")
+	var s0 := G.smarts
+	for k in ["desk", "soda", "stove", "gumball", "candy_shelf", "sofa", "statue"]:
+		for pl in D.placed_in("cottage"):
+			if pl[0] == k:
+				var tp := Vector2i(int(pl[1]), int(pl[2]))
+				var key: String = {"desk": "desk", "soda": "soda_table", "stove": "stove", "gumball": "furni", "candy_shelf": "candy_shelf", "sofa": "bench", "statue": "furni"}[k]
+				pattern = ["ok"]
+				G.hp = 1
+				await step("use " + k, S.interact_tile.bind(key, tp), 20)
+				if k == "desk":
+					await step("use desk again", S.interact_tile.bind(key, tp), 20)
+	print("smarts ", s0, " -> ", G.smarts, "  hp ", G.hp, "  items ", G.items)
+	results.append(("OK " if G.smarts == s0 + 1 else "FAIL ") + "desk gives +1 smarts once a day")
+	print("morning: ", D.morning_bonus())
+	# pick one back up with the cursor
+	auto = false
+	var pl0: Array = D.placed_in("cottage")[0]
+	var rf := {"done": false}
+	W.busy = true
+	var rfn := func():
+		await D._remove_flow("cottage")
+		rf["done"] = true
+	rfn.call()
+	await get_tree().process_frame
+	D.cursor = Vector2i(int(pl0[1]), int(pl0[2]))
+	await _press("ok")
+	for i in 5:
+		await get_tree().process_frame
+	auto = true
+	W.busy = false
+	results.append(("OK " if int(D.inv().get(str(pl0[0]), 0)) >= 1 and D.item_at("cottage", Vector2i(int(pl0[1]), int(pl0[2]))) == "" else "FAIL ") + "picked furniture back up")
+	X.check_stickers()
+	print("stickers: ", G.xdict("stickers").keys())
+	G.save_game()
+	var before := D.placed_in("cottage").size()
+	G.load_game()
+	results.append(("OK " if D.placed_in("cottage").size() == before else "FAIL ") + "furniture saved")
+	# someone else's home doesn't get my furniture
+	G.flags.erase("own_cottage")
+	W.enter_building("cottage")
+	results.append(("OK " if X.decor_for("cottage").is_empty() else "FAIL ") + "only shows in homes you own")
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print("DECOR RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
+
+
+## Debug: write the whole outdoor map (tiles + buildings + doors + NPCs) to a PNG.
+func map_image(path: String) -> void:
+	var W = G.world
+	var k := 4
+	var img := Image.create_empty(W.W * k, W.H * k, false, Image.FORMAT_RGBA8)
+	for y in W.H:
+		for x in W.W:
+			var col := Color("#" + W.MINI_COLORS.get(W.T(x, y), "5eb35e"))
+			img.fill_rect(Rect2i(x * k, y * k, k, k), col)
+	for b in W.BUILDINGS:
+		img.fill_rect(Rect2i(b["x"] * k, b["y"] * k, b["w"] * k, b["h"] * k), Color("#" + b["roof"]))
+		img.fill_rect(Rect2i(b["x"] * k, (b["y"] + b["h"] - 1) * k, b["w"] * k, k), Color("#" + b["wall"]).darkened(0.2))
+	for d in W.door_at:
+		img.fill_rect(Rect2i(d.x * k, d.y * k, k, k), Color.BLACK)
+	for n in W.OUT_NPCS:
+		img.fill_rect(Rect2i(n[1] * k, n[2] * k, k, k), Color.MAGENTA)
+	img.save_png(path)
+	print("map image saved ", W.W, "x", W.H)

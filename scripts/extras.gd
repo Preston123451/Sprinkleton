@@ -66,6 +66,8 @@ const STICKERS := [
 	["podium", "Podium Finish", "Win a Grand Prix trophy."],
 	["gp_champ", "Grand Champion", "Win GOLD in all three Grand Prix cups."],
 	["car_collector", "Car Collector", "Own 4 different cars."],
+	["decorator", "Interior Decorator", "Place 10 pieces of furniture in your homes."],
+	["dream_home", "Dream Home", "Make one home Cozy 20."],
 	["saucer", "Out of This World", "Own the Sugar Saucer."],
 	["trailblazer", "Trail Blazer", "Fill your Trail Passport in Gumdrop Woods."],
 	["bunny", "Bunny Buddy", "Pet 10 woodland critters."],
@@ -143,6 +145,12 @@ func sticker_done(id: String) -> bool:
 		"parade": return G.flag("parade_with_gus")
 		"helpful": return G.xint("requests_done") >= 5
 		"rookie": return G.xint("gp_cups") >= 1
+		"decorator": return D.total_placed() >= 10
+		"dream_home":
+			for hid in G.xdict("decor"):
+				if D.coziness(str(hid)) >= 20:
+					return true
+			return false
 		"car_collector": return G.cars_owned().size() >= 4
 		"saucer": return "saucer" in G.cars_owned()
 		"trailblazer": return G.xdict("stamps").size() >= J.STAMPS.size()
@@ -210,6 +218,7 @@ func talk(id: String) -> bool:
 		"banker": await E.t_banker()
 		"broker": await E.t_broker()
 		"bookie": await E.t_bookie()
+		"iris": await D.t_iris()
 		"marshal": await G.main.kart.t_marshal()
 		"mona": await t_mona()
 		"dig": await t_dig()
@@ -226,6 +235,8 @@ func npc_has_news(id: String) -> bool:
 	match id:
 		"marshal":
 			return not G.flag("gp_met")
+		"iris":
+			return not G.flag("iris_met")
 		"clerk":
 			return int(G.xget("request_claimed", -1)) != G.day
 		"dig":
@@ -417,6 +428,9 @@ func decor_for(area: String) -> Array:
 			return out
 		"history":
 			return [["dino", 5, 6, 2.0, Color(1, 1, 1)]]
+		_:
+			if L.is_home(area):
+				return D.sprites_for(area)
 		"art":
 			return [["marsh", 6, 7, 1.5, Color(1.2, 1.2, 1.25)], ["taffy", 12, 7, 1.5, Color(1.1, 0.9, 1.2)]]
 	return []

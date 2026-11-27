@@ -97,6 +97,9 @@ func on_morning() -> void:
 	if rent > 0:
 		G.coins += rent
 		notes.append("Your tenants paid %d coins of rent!" % rent)
+	var cozy := D.morning_bonus()
+	if cozy != "":
+		notes.append(cozy)
 	if G.shop_lv > 0:
 		var inc: int = SHOP_INCOME[G.shop_lv]
 		G.coins += inc

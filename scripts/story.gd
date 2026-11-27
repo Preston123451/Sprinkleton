@@ -958,6 +958,8 @@ func at_gate() -> void:
 
 # ================================================================== tile interactions
 func interact_tile(key: String, tp: Vector2i) -> void:
+	if await D.home_interact(key, tp):
+		return
 	var home: bool = L.is_home(G.area)
 	match key:
 		"pump":
@@ -1164,6 +1166,9 @@ func pause_menu() -> void:
 	while true:
 		var keys := ["items", "status", "life", "money", "stickers", "map", "wardrobe", "team", "clues", "kart", "save", "controls", "music", "quit"]
 		var names := ["Items", "Status", "My Life", "Money", "Sticker Book" if not Net.active else "Team Sticker Book", "Map", "Wardrobe", "Team & Friends", "Clues", "Kart", "Save Game", "Controls", "Music On/Off", "Quit to Title"]
+		if D.can_decorate():
+			keys.insert(0, "decorate")
+			names.insert(0, "Decorate Home")
 		if Net.active:
 			keys.insert(0, "online")
 			names.insert(0, "Online (%d players)" % Net.n_players())
@@ -1173,6 +1178,9 @@ func pause_menu() -> void:
 		match keys[i]:
 			"online":
 				await online_info()
+			"decorate":
+				await D.decorate()
+				return
 			"items":
 				await items_menu()
 			"status":

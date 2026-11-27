@@ -21,6 +21,7 @@ E="*res://scripts/economy.gd"
 X="*res://scripts/extras.gd"
 J="*res://scripts/jobs.gd"
 Net="*res://scripts/net.gd"
+D="*res://scripts/decor.gd"
 
 [display]
 

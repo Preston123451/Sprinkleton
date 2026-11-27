@@ -349,6 +349,7 @@ const PERSON_LOOKS := {
 	"banker": {"s": "e8b890", "h": "2a1a1a", "c": "ffd030", "p": "3a3a48"},
 	"broker": {"s": "c88a5c", "h": "c0c0d0", "c": "3a3a58", "p": "2a2a38"},
 	"bookie": {"s": "ffd2a6", "h": "ff8f6a", "c": "e8364f", "p": "fffaf0"},
+	"iris": {"s": "ffd2a6", "h": "b36bc2", "c": "ff9ad0", "p": "fffaf0"},
 	"marshal": {"s": "f5c08f", "h": "1d1424", "c": "fffaf0", "p": "1d1424"},
 	"gardener": {"s": "e0a878", "h": "e8e8f0", "c": "8ef04a", "p": "7a5a3a"},
 	"lifeguard": {"s": "c88a5c", "h": "ffd030", "c": "e8364f", "p": "e8364f"},
@@ -976,6 +977,7 @@ func _build_tiles() -> void:
 	_rect(sg, 1, 1, 14, 1, Color("c8956a")); _rect(sg, 1, 8, 14, 1, Color("c8956a"))
 	tiles["sign"] = _t(sg)
 	_build_nature_tiles(grass, grass_v)
+	tiles["furni"] = _t(Image.create_empty(16, 16, false, Image.FORMAT_RGBA8))   # floor shows through; the decoration is drawn as a sprite
 
 
 func _build_nature_tiles(grass: Color, grass_v: Array) -> void:
