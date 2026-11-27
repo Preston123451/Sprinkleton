@@ -1,6 +1,7 @@
 extends Node
 ## Global game state, input helper, and save/load. Autoloaded as "G".
 
+const VERSION := "0.6.0"
 var SAVE_PATH := "user://sprinkleton_save.json"
 var BACKUP_PATH := "user://sprinkleton_save.bak.json"
 const DAY_START := 6 * 60        # 6:00 AM
@@ -121,6 +122,7 @@ func clear_input() -> void:
 
 # ---------------- New game ----------------
 func reset() -> void:
+	_loaded_extra = {}
 	player_name = "Kid"
 	day = 1
 	clock = 8.0 * 60.0
@@ -278,8 +280,12 @@ func save_game() -> bool:
 		"bonks": bonks, "befriends": befriends, "house": house, "shifts_today": shifts_today,
 		"car": car, "area": area, "px": px, "py": py, "play_time": play_time,
 		"age": age, "life_day": life_day, "smarts": smarts, "jobs": jobs, "shop_lv": shop_lv, "chaos": chaos,
-		"ext": ext,
+		"ext": ext, "game_version": VERSION,
 	}
+	# keep anything a newer version of the game wrote that this version doesn't know about
+	for k in _loaded_extra:
+		if not d.has(k):
+			d[k] = _loaded_extra[k]
 	# write to a temp file first, then keep the old save as a backup
 	var tmp := SAVE_PATH + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -293,6 +299,12 @@ func save_game() -> bool:
 	if FileAccess.file_exists(SAVE_PATH):
 		dir.copy(SAVE_PATH, BACKUP_PATH)
 	return dir.rename(tmp, SAVE_PATH) == OK
+
+
+var _loaded_extra := {}
+const KNOWN_SAVE_KEYS := ["v", "player_name", "day", "clock", "nights", "coins", "jolly", "lv", "hp", "weapon", "armor",
+	"items", "flags", "clues", "party", "helpers", "bonks", "befriends", "house", "shifts_today", "car", "area",
+	"px", "py", "play_time", "age", "life_day", "smarts", "jobs", "shop_lv", "chaos", "ext", "game_version", "_unknown_items"]
 
 
 func has_save() -> bool:
@@ -318,6 +330,17 @@ func load_game() -> bool:
 	if d == null:
 		return false
 	reset()
+	_loaded_extra = {}
+	for k in d:
+		if not k in KNOWN_SAVE_KEYS:
+			_loaded_extra[k] = d[k]
+	# items this version doesn't know (from a newer version) are kept aside, not lost
+	var unknown_items := {}
+	for k in d.get("items", {}):
+		if not Data.ITEMS.has(k):
+			unknown_items[k] = d["items"][k]
+	if not unknown_items.is_empty():
+		_loaded_extra["_unknown_items"] = unknown_items
 	player_name = str(d.get("player_name", "Kid"))
 	day = int(d.get("day", 1))
 	clock = float(d.get("clock", 480.0))
@@ -334,7 +357,17 @@ func load_game() -> bool:
 		armor = "none"
 	items = {}
 	for k in d.get("items", {}):
-		items[k] = int(d["items"][k])
+		if Data.ITEMS.has(k):
+			items[k] = int(d["items"][k])
+	for k in d.get("_unknown_items", {}):
+		if Data.ITEMS.has(k):   # an item from a newer version that this version now knows
+			items[k] = int(items.get(k, 0)) + int(d["_unknown_items"][k])
+		else:
+			unknown_items[k] = d["_unknown_items"][k]
+	if not unknown_items.is_empty():
+		_loaded_extra["_unknown_items"] = unknown_items
+	else:
+		_loaded_extra.erase("_unknown_items")
 	flags = d.get("flags", {})
 	clues = d.get("clues", {})
 	party = d.get("party", [])

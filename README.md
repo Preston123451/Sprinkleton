@@ -9,15 +9,26 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Windows:** download `Sprinkleton-v0.5.1-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v0.6.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v0.5.1-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v0.6.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
+
+### Updates
+From v0.6 on, the game **updates itself**. When a new version is out, the title screen shows
+"NEW VERSION!" and installs it in a few seconds (press X to skip).
+- Your save is never edited by the updater. It's **backed up first** (last 5 kept in a `backups` folder next to
+  your save), and the new version is downloaded, size-checked and test-launched before anything is replaced.
+  If anything goes wrong, you keep playing the version you had.
+- Saves work across versions: a newer game reads older saves, and an older game keeps (doesn't delete) data
+  it doesn't understand from a newer one.
+- Save folder: Linux `~/.local/share/godot/app_userdata/Sprinkleton`, Windows `%APPDATA%\Godot\app_userdata\Sprinkleton`.
+- Coming from v0.5 or earlier? Install v0.6 once by hand (re-run `install.sh` or download the zip). After that it's automatic.
 
 ### Run from source
 Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and press Play

@@ -37,7 +37,7 @@ func _process(_d: float) -> void:
 			else:
 				G.inject[["left", "up", "right", "down"].pick_random()] = true
 		return
-	if befriend_mode and G.mode == "battle" and G.battle.state == "main":
+	if (befriend_mode or G.battle.turn > 25) and G.mode == "battle" and G.battle.state == "main":
 		if frame % 3 == 0:
 			G.battle.sel = 3 if G.battle.e["chill"] >= 100 else 1
 			G.inject["ok"] = true
@@ -182,6 +182,10 @@ func run() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--gpsim"):
 		gp_sim()
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--savecompat"):
+		save_compat_test()
 		get_tree().quit()
 		return
 	if OS.get_cmdline_user_args().has("--jobs"):
@@ -1254,3 +1258,35 @@ func jobs_test() -> void:
 			print("  ", r)
 	print("JOBS RESULTS: ", results.size(), " steps, ", fails, " problems")
 	get_tree().quit()
+
+
+## A save written by a NEWER version (unknown keys/items) must survive load + save in this version.
+func save_compat_test() -> void:
+	print("save path: ", G.SAVE_PATH)
+	assert(G.SAVE_PATH.contains("TEST_ONLY"))
+	G.reset()
+	G.player_name = "Compat"
+	G.coins = 1234
+	G.add_item("gumberry", 3)
+	G.save_game()
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE_PATH))
+	print("game_version written: ", d.get("game_version"))
+	d["future_feature"] = {"dragons": 3}
+	d["items"]["rocket_skates"] = 2
+	var f := FileAccess.open(G.SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	var ok := G.load_game()
+	print("loaded: ", ok, " coins ", G.coins, " items ", G.items)
+	G.coins += 1
+	G.save_game()
+	var d2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE_PATH))
+	var kept_key: bool = d2.has("future_feature") and int(d2["future_feature"]["dragons"]) == 3
+	var kept_item: bool = d2.get("_unknown_items", {}).has("rocket_skates")
+	print("kept future key: ", kept_key, "  kept future item: ", kept_item, "  coins saved: ", d2.get("coins"))
+	# new game after that must NOT inherit the future data
+	G.reset()
+	G.save_game()
+	var d3: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE_PATH))
+	print("fresh game clean: ", not d3.has("future_feature"))
+	print("SAVECOMPAT ", "PASS" if kept_key and kept_item and int(d2.get("coins")) == 1235 and not d3.has("future_feature") else "FAIL")

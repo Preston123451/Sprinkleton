@@ -7,12 +7,14 @@ const JobScript := preload("res://scripts/job.gd")
 const UIScript := preload("res://scripts/ui.gd")
 const MiniScript := preload("res://scripts/mini.gd")
 const KartScript := preload("res://scripts/kart.gd")
+const UpdaterScript := preload("res://scripts/updater.gd")
 
 var world: Node2D
 var battle: Node2D
 var job: Node2D
 var mini: Node2D
 var kart: Node2D
+var updater: Node2D
 var ui: Node2D
 var t := 0.0
 var credit_lines: Array = []
@@ -20,6 +22,7 @@ var credit_t := 0.0
 var sprinkles: Array = []
 var title_running := false
 var logo_tex: Texture2D
+var updated_checked := false
 
 
 func _ready() -> void:
@@ -37,6 +40,8 @@ func _ready() -> void:
 	add_child(mini)
 	add_child(kart)
 	add_child(ui)
+	updater = UpdaterScript.new()
+	add_child(updater)
 	G.world = world
 	G.battle = battle
 	G.ui = ui
@@ -77,6 +82,11 @@ func go_title() -> void:
 	Sfx.play_music("title")
 	queue_redraw()
 	await get_tree().process_frame
+	if not updated_checked:
+		updated_checked = true
+		if updater.just_updated != "":
+			ui.toast(updater.just_updated, Color("8ef04a"))
+		await updater.run_title_flow()
 	while true:
 		var opts := ["New Game"]
 		if G.has_save():
@@ -274,7 +284,7 @@ func _draw_title() -> void:
 		var x := 60 + i * 70.0
 		var y: float = 330 - sz.y - absf(sin(t * 3.0 + i)) * 6
 		draw_texture_rect(tex, Rect2(Vector2(x, y), sz), false)
-	Art.draw_text(self, Vector2(8, 346), "v0.5", Color(1, 1, 1, 0.5), 1)
+	Art.draw_text(self, Vector2(8, 346), "v" + G.VERSION, Color(1, 1, 1, 0.5), 1)
 
 
 func _draw_credits() -> void:
