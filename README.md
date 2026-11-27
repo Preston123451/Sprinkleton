@@ -11,7 +11,12 @@ Grab the latest version from the **[Releases page](https://github.com/Preston123
 no install needed:
 - **Windows:** download `Sprinkleton-v0.5-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
-- **Linux:** download `Sprinkleton-v0.5-Linux.tar.gz`, extract it, run `Sprinkleton.x86_64`.
+- **Linux:** one command installs it (adds it to your app menu, no sudo):
+
+      curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
+
+  Or download `Sprinkleton-v0.5-Linux.tar.gz`, extract it and run `./install.sh`
+  (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Run from source
 Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and press Play
