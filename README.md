@@ -37,17 +37,30 @@ From v0.6 on, the game **updates itself**. When a new version is out, the title 
 Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and press Play
 (or run `./play.sh`).
 
+### Play in a browser, on a phone, or on a Chromebook
+The same game also runs in a web browser (everything except online multiplayer and auto-updates).
+- **iPhone / iPad / Android:** open the web version, turn the phone sideways, and play with the
+  on-screen D-pad and A / B buttons. For a full-screen app icon that also works offline, tap
+  Share → **Add to Home Screen** (Safari). Names are typed in a pop-up box.
+- **Chromebook (or any computer, offline):** download `Sprinkleton.html` (one file), then open it
+  from the Files app. Nothing to install.
+- Saves stay in that browser. The Home Screen app and the Safari tab keep **separate** saves, so pick one.
+
+Building it: `godot --headless --export-release Web build/web/index.html`, then
+`python3 tools/make_single_html.py` for the one-file version. `./play_web.sh` serves it on your Wi-Fi
+(it prints the address to type on your phone), and `sh tools/deploy_pages.sh` publishes it to GitHub Pages.
+
 ## Controls
-| Action | Keys |
-|---|---|
-| Move | Arrows / WASD |
-| Talk / OK | Z, Enter, Space |
-| Back / Run (hold) | X, Shift |
-| Menu | C, Esc |
-| Kart in / out | F |
-| Map | M  (+ / - to zoom) |
-| Chat / emote (online) | T / Q |
-Gamepads work too.
+| Action | Keys | Touch |
+|---|---|---|
+| Move | Arrows / WASD | D-pad |
+| Talk / OK | Z, Enter, Space | A |
+| Back / Run (hold) | X, Shift | B |
+| Menu | C, Esc | MENU |
+| Kart in / out | F | CAR |
+| Map | M  (+ / - to zoom) | MAP (+ / -) |
+| Chat / emote (online) | T / Q | — |
+Gamepads work too. On a touchscreen the buttons appear as soon as you touch the screen, and vanish when you press a key.
 
 ## How it works
 - A day is 5 real minutes. Night (9 PM–6 AM) is the Candy Rumble, every night.
@@ -198,7 +211,7 @@ Speedway racers.
 ## Developer notes
 - All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
 - The logo and app icon are generated too: `python3 tools/make_logo.py` (needs Pillow) rewrites `logo.png` and `icon.png`.
-- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--lake`, `--settings`, `--v1`, `--savecompat`;
+- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--lake`, `--settings`, `--v1`, `--savecompat`, `--touch`;
   multiplayer: run `-- --autotest --mp-host --mp-port=24611` and `-- --autotest --mp-join=127.0.0.1 --mp-port=24611` together;
   `--gpsim` prints a Grand Prix balance sweep).
   Tests use their own TEST_ONLY save file and never touch the real save.

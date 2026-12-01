@@ -213,6 +213,9 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--settings"):
 		await settings_test()
 		return
+	if OS.get_cmdline_user_args().has("--touch"):
+		await touch_test()
+		return
 	if OS.get_cmdline_user_args().has("--lake"):
 		await lake_test()
 		return
@@ -2423,4 +2426,135 @@ func shots3() -> void:
 	await wait(7.0)
 	await shot.call("35_grand_prix_peaks")
 	print("SHOTS3 DONE in ", dirp)
+	get_tree().quit()
+
+
+# ================================================================== touch controls (phones)
+func _touch_ev(idx: int, vp_pos: Vector2, pressed: bool) -> void:
+	# Real touches reach Touch._input in the game's (scaled) coordinates; do the same.
+	var ev := InputEventScreenTouch.new()
+	ev.index = idx
+	ev.pressed = pressed
+	ev.position = get_tree().root.global_canvas_transform.affine_inverse() * vp_pos
+	Touch._input(ev)
+
+
+func _tap(vp_pos: Vector2) -> void:
+	_touch_ev(0, vp_pos, true)
+	_touch_ev(0, vp_pos, false)   # same frame on purpose: the tap must still count
+	for i in 4:
+		await get_tree().process_frame
+
+
+func _btn(action: String) -> Vector2:
+	for b in Touch.round_btns:
+		if b[0] == action:
+			return b[1]
+	for p in Touch.pills:
+		if p[0] == action:
+			return (p[1] as Rect2).get_center()
+	return Vector2.ZERO
+
+
+func touch_test() -> void:
+	var W = G.world
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.clock = 10 * 60
+	W.set_area("out", Vector2i(42, 32))
+	auto = false
+	# --- hint text: keyboard keys become touch buttons
+	Touch._set_active(true)
+	var cases := {
+		"Z = change": "A = change",
+		"Press Z": "Tap A",
+		"Hold X to run, kid.": "Hold B to run, kid.",
+		"Park your kart first! (Press F to hop out)": "Park your kart first! (Tap CAR to hop out)",
+		"Arrows pick, Z SMASHES!": "D-pad pick, A SMASHES!",
+		"Z use item   X Sugar Boost (3)": "A use item   B Sugar Boost (3)",
+		"Sailing! Z = boat menu (fish, sleep, sell). F next to land = hop off.": "Sailing! A = boat menu (fish, sleep, sell). CAR next to land = hop off.",
+		"Arrows: move   +/- or Z: zoom   M/X: close": "D-pad: move   +/-: zoom   B: close",
+		"It's 9 PM. Zelda's X-ray STOP THE PRESSES!": "It's 9 PM. Zelda's X-ray STOP THE PRESSES!",
+	}
+	for k in cases:
+		var got: String = Touch.keys(k)
+		if got != cases[k]:
+			print("  keys(", k, ") = ", got)
+		_check(got == cases[k], "hint: " + k)
+	_check(Art.text_width("Z = change", 1) == Art.text_width("A = change", 1), "text width uses touch hints")
+	# --- layouts: a wide phone gets side panels, a 16:9 screen gets the overlay
+	var root := get_tree().root
+	for sz in [Vector2i(852, 393), Vector2i(1280, 720), Vector2i(1024, 768)]:
+		root.size = sz
+		Touch._layout()
+		var vs := root.get_visible_rect().size
+		var inside := true
+		for b in Touch.round_btns:
+			inside = inside and Rect2(Vector2.ZERO, vs).has_point(b[1])
+		for p in Touch.pills:
+			inside = inside and Rect2(Vector2.ZERO, vs).encloses(p[1])
+		print("screen ", sz, " -> view ", vs, " wide=", Touch.wide, " game=", Touch.game_rect)
+		_check(inside, "controls on screen at %s" % str(sz))
+		if sz.x == 1024:
+			_check(Touch.tall and not Touch.game_rect.has_point(Touch.pad_c) and not Touch.game_rect.has_point(_btn("ok")), "iPad: controls in a strip under the game")
+		if sz.x == 852:
+			_check(Touch.wide, "iPhone landscape uses side panels")
+			var g: Rect2 = Touch.game_rect
+			var clear := not g.has_point(Touch.pad_c) and not g.has_point(_btn("ok")) and not g.has_point(_btn("menu"))
+			_check(clear, "side panel controls don't cover the game")
+	root.size = Vector2i(852, 393)
+	Touch._layout()
+	# --- tapping drives a real menu (quick taps, press+release in one frame)
+	var res := {"i": -99}
+	var run_menu := func():
+		res["i"] = await G.ui.menu("Touch test", ["one", "two", "three"], [], [], true)
+	run_menu.call()
+	await get_tree().process_frame
+	await _tap(Touch.pad_c + Vector2(0, Touch.pad_r * 0.7))   # down
+	await _tap(Touch.pad_c + Vector2(0, Touch.pad_r * 0.7))   # down
+	await _tap(_btn("ok"))
+	for i in 10:
+		await get_tree().process_frame
+	print("menu picked ", res["i"])
+	_check(res["i"] == 2, "D-pad + A picks the third menu item")
+	# --- holding the D-pad walks; letting go stops
+	var p0: Vector2 = W.pos
+	_touch_ev(1, Touch.pad_c + Vector2(Touch.pad_r * 0.8, 0), true)
+	for i in 30:
+		await get_tree().process_frame
+	_check(Input.is_action_pressed("right"), "holding the pad holds right")
+	_touch_ev(1, Touch.pad_c, false)
+	for i in 4:
+		await get_tree().process_frame
+	print("walked ", p0, " -> ", W.pos)
+	_check(W.pos.x > p0.x, "holding right on the pad walks right")
+	_check(not Input.is_action_pressed("right"), "letting go stops walking")
+	# --- battles: dodging candy with a diagonal on the pad (moves up AND left)
+	var B = G.battle
+	B.arena = Rect2(200, 150, 240, 120)   # same size as a real fight's box
+	B.soul = B.arena.get_center()
+	B.dodge_len = 0.0
+	B.pattern = ""
+	B.pattern2 = ""
+	B.proj.clear()
+	var s0: Vector2 = B.soul
+	_touch_ev(2, Touch.pad_c + Vector2(-1, -1).normalized() * Touch.pad_r * 0.8, true)
+	await get_tree().process_frame
+	B._update_dodge(0.2)
+	_touch_ev(2, Touch.pad_c, false)
+	print("soul ", s0, " -> ", B.soul)
+	_check(B.soul.x < s0.x and B.soul.y < s0.y, "diagonal on the pad dodges up-left in battle")
+	# --- a keyboard key switches back to the normal layout
+	var k := InputEventKey.new()
+	k.keycode = KEY_Z
+	k.pressed = true
+	Touch._input(k)
+	_check(not Touch.active and root.global_canvas_transform == Transform2D.IDENTITY, "keyboard puts the normal screen back")
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print("TOUCH RESULTS: ", results.size(), " steps, ", fails, " problems")
 	get_tree().quit()

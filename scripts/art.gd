@@ -1453,6 +1453,8 @@ func _build_nature_tiles(grass: Color, grass_v: Array) -> void:
 
 # ------------------------------------------------------------------ text drawing
 func draw_text(ci: CanvasItem, pos: Vector2, text: String, col: Color = Color.WHITE, scale: int = 2, shadow: bool = false) -> void:
+	if Touch.active:
+		text = Touch.keys(text)   # "press Z" -> "tap A" on phones
 	var x := pos.x
 	var y := pos.y
 	for i in text.length():
@@ -1471,6 +1473,8 @@ func draw_text(ci: CanvasItem, pos: Vector2, text: String, col: Color = Color.WH
 
 
 func text_width(text: String, scale: int = 2) -> int:
+	if Touch.active:
+		text = Touch.keys(text)
 	return text.length() * ADV * scale - scale
 
 

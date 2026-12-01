@@ -29,6 +29,7 @@ Jr="*res://scripts/journal.gd"
 Rg="*res://scripts/regions.gd"
 Fun="*res://scripts/fun.gd"
 Look="*res://scripts/look.gd"
+Touch="*res://scripts/touch.gd"
 
 [display]
 

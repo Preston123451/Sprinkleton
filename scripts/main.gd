@@ -89,6 +89,8 @@ func go_title() -> void:
 		await updater.run_title_flow()
 	while true:
 		var opts := ["Single Player", "Multiplayer", "How to Play", "Settings", "Quit"]
+		if OS.has_feature("web"):
+			opts.erase("Quit")   # in a browser you just close the tab
 		ui.box_override = Rect2()
 		var i = await ui.menu("SPRINKLETON", opts, [], [], false, 0, 150.0)
 		var pick: String = opts[i]

@@ -95,6 +95,8 @@ func show_banner(title: String, sub: String = "", col: Color = Color("ffe066"), 
 
 func enter_name(title: String = "What's your name?", max_len: int = 10) -> String:
 	name_mode = {"text": "", "title": title, "max": max_len}
+	if Touch.use_text_popup():
+		_touch_name.call_deferred(title, max_len)
 	var r = await _name_done
 	return str(r)
 
@@ -141,6 +143,22 @@ func _input(event: InputEvent) -> void:
 				name_mode["text"] += char(k.unicode)
 				Sfx.play("blip")
 		get_viewport().set_input_as_handled()
+
+
+## Phones have no keyboard to type into the game, so use the browser's pop-up box.
+func _touch_name(title: String, max_len: int) -> void:
+	while not name_mode.is_empty():
+		await get_tree().create_timer(0.35).timeout
+		var txt: String = Touch.popup_text(title, max_len)
+		if name_mode.is_empty():
+			return
+		if txt != "":
+			name_mode = {}
+			Sfx.play("select")
+			_finish_name(txt)
+			return
+		name_mode["text"] = ""
+		await Touch.tapped   # they cancelled: ask again when they tap
 
 
 func _finish_name(txt: String) -> void:
@@ -403,7 +421,7 @@ func _draw_name() -> void:
 	var txt: String = name_mode["text"]
 	var cur := "_" if int(t * 2) % 2 == 0 else " "
 	Art.draw_text_centered(self, 320, 166, txt + cur, C_TEXT, 3)
-	Art.draw_text_centered(self, 320, 230, "Type a name, then press ENTER", C_DIM, 2)
+	Art.draw_text_centered(self, 320, 230, "Tap the screen to type" if Touch.use_text_popup() else "Type a name, then press ENTER", C_DIM, 2)
 
 
 func _draw_hud() -> void:

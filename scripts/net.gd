@@ -28,7 +28,7 @@ var _sync_t := 0.0
 var _pos_t := 0.0
 var _rec_t := 0.0
 var _clock_t := 0.0
-var _peer: ENetMultiplayerPeer
+var _peer: MultiplayerPeer
 var _welcome: Dictionary = {}
 var _reject_why := ""
 var sleeping := {}                  # host: peer_id -> true
@@ -40,7 +40,7 @@ var pending_joins: Array = []       # battles we were pulled into, waiting for t
 var pending_asks: Array = []        # home-share questions waiting for the world to be free
 var upnp_status := ""
 var public_ip := ""
-var _upnp: UPNP
+var _upnp  # UPNP (not available in the web build)
 var _upnp_thread: Thread
 
 
@@ -76,8 +76,10 @@ func host_world(slot_i: int, name: String, world_name: String = "") -> String:
 			"play_time": 0.0}
 	else:
 		world = d
-	_peer = ENetMultiplayerPeer.new()
-	var err := _peer.create_server(port(), MAX_PLAYERS - 1)
+	if not ClassDB.class_exists("ENetMultiplayerPeer"):
+		return "Online play isn't available in the browser version. Download the desktop game to play with friends!"
+	_peer = ClassDB.instantiate("ENetMultiplayerPeer")
+	var err: int = _peer.create_server(port(), MAX_PLAYERS - 1)
 	if err != OK:
 		return "Couldn't start hosting (port %d busy?). Close other copies of the game and try again." % port()
 	multiplayer.multiplayer_peer = _peer
@@ -100,8 +102,10 @@ func host_world(slot_i: int, name: String, world_name: String = "") -> String:
 
 ## Join a friend's game. Returns "" on success (and G is filled in) or an error message.
 func join(address: String, name: String) -> String:
-	_peer = ENetMultiplayerPeer.new()
-	var err := _peer.create_client(address.strip_edges(), port())
+	if not ClassDB.class_exists("ENetMultiplayerPeer"):
+		return "Online play isn't available in the browser version. Download the desktop game to play with friends!"
+	_peer = ClassDB.instantiate("ENetMultiplayerPeer")
+	var err: int = _peer.create_client(address.strip_edges(), port())
 	if err != OK:
 		return "That address doesn't look right."
 	multiplayer.multiplayer_peer = _peer
@@ -964,14 +968,16 @@ func _start_upnp() -> void:
 
 
 func _upnp_work() -> void:
-	_upnp = UPNP.new()
-	var err := _upnp.discover(2500, 2)
-	if err != UPNP.UPNP_RESULT_SUCCESS or _upnp.get_gateway() == null or not _upnp.get_gateway().is_valid_gateway():
+	if not ClassDB.class_exists("UPNP"):
+		return
+	_upnp = ClassDB.instantiate("UPNP")
+	var err: int = _upnp.discover(2500, 2)
+	if err != 0 or _upnp.get_gateway() == null or not _upnp.get_gateway().is_valid_gateway():
 		call_deferred("_set_upnp", "Couldn't open the router port automatically. Friends on the same Wi-Fi can still join.", "")
 		return
-	var r := _upnp.add_port_mapping(port(), port(), "Sprinkleton", "UDP")
-	var ip := _upnp.query_external_address()
-	if r == UPNP.UPNP_RESULT_SUCCESS:
+	var r: int = _upnp.add_port_mapping(port(), port(), "Sprinkleton", "UDP")
+	var ip: String = _upnp.query_external_address()
+	if r == 0:  # UPNP_RESULT_SUCCESS
 		call_deferred("_set_upnp", "Router port opened! Friends anywhere can join.", ip)
 	else:
 		call_deferred("_set_upnp", "Couldn't open the router port automatically. Friends on the same Wi-Fi can still join.", ip)
