@@ -9,17 +9,17 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Mac:** download `Sprinkleton-v1.0.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
+- **Mac:** download `Sprinkleton-v1.1.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
   first time (the game isn't signed by Apple, so a normal double-click is blocked once). Mac doesn't
   auto-update yet: grab the new zip from this page when there's an update.
-- **Windows:** download `Sprinkleton-v1.0.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v1.1.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v1.0.0-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v1.1.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -38,11 +38,11 @@ Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and
 (or run `./play.sh`).
 
 ### Play in a browser, on a phone, or on a Chromebook
-The same game also runs in a web browser (everything except online multiplayer and auto-updates).
-- **iPhone / iPad / Android:** open the web version, turn the phone sideways, and play with the
+**Play now: https://preston123451.github.io/Sprinkleton/** (everything except online multiplayer and auto-updates).
+- **iPhone / iPad / Android:** open that link, turn the phone sideways, and play with the
   on-screen D-pad and A / B buttons. For a full-screen app icon that also works offline, tap
   Share → **Add to Home Screen** (Safari). Names are typed in a pop-up box.
-- **Chromebook (or any computer, offline):** download `Sprinkleton.html` (one file), then open it
+- **Chromebook (or any computer, offline):** download [`Sprinkleton.html`](https://preston123451.github.io/Sprinkleton/Sprinkleton.html) (one file), then open it
   from the Files app. Nothing to install.
 - Saves stay in that browser. The Home Screen app and the Safari tab keep **separate** saves, so pick one.
 
@@ -118,6 +118,13 @@ Speedway racers.
 | Steer | Left / Right |
 | Use item | Z |
 | Sugar Boost | X |
+
+## v1.1: Play on your phone, in a browser, or on a Chromebook
+- **Web version:** https://preston123451.github.io/Sprinkleton/ runs the whole game in a browser.
+- **Touch controls:** on-screen D-pad, A / B, MENU, MAP, CAR and zoom buttons. On wide phones they sit
+  beside the game, so nothing covers it. Hints switch to the buttons ("Tap A" instead of "Press Z").
+- **Home Screen app:** add it to an iPhone/iPad Home Screen to play full-screen and offline.
+- **Chromebook:** one `Sprinkleton.html` file that runs offline from the Files app.
 
 ## v1.0: A MUCH bigger world, a new story, and lots more
 - **The map is 3x bigger.** New areas: **Gingerbread Village** (south of the lake), **Frosting Fields**
