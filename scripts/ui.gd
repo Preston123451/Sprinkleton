@@ -123,6 +123,8 @@ func _chars_per_line(look: String) -> int:
 
 # ================================================================== PROCESS
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse(event)
 	if name_mode.is_empty():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -143,6 +145,82 @@ func _input(event: InputEvent) -> void:
 				name_mode["text"] += char(k.unicode)
 				Sfx.play("blip")
 		get_viewport().set_input_as_handled()
+
+
+# ================================================================== v1.2 mouse (PC)
+## Hover to highlight, left click = choose / next, right click = back, wheel = scroll.
+func _mouse(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION or Touch.active or map_mode:
+		return   # (phones fake mouse clicks from touches; the touch controls handle those)
+	if mnu.is_empty() and dlg.is_empty():
+		return
+	var mp := get_global_mouse_position()
+	if event is InputEventMouseMotion:
+		var row := _row_at(mp)
+		if row >= 0:
+			if not mnu.is_empty():
+				mnu["sel"] = row
+			elif dlg.get("mode", "") == "ask":
+				dlg["sel"] = row
+		return
+	if not (event is InputEventMouseButton) or not event.pressed:
+		return
+	var mb: InputEventMouseButton = event
+	match mb.button_index:
+		MOUSE_BUTTON_LEFT:
+			var row2 := _row_at(mp)
+			if row2 >= 0:
+				if not mnu.is_empty():
+					mnu["sel"] = row2
+				else:
+					dlg["sel"] = row2
+			G.inject["ok"] = true
+		MOUSE_BUTTON_RIGHT:
+			G.inject["cancel"] = true
+		MOUSE_BUTTON_WHEEL_UP:
+			G.inject["up"] = true
+		MOUSE_BUTTON_WHEEL_DOWN:
+			G.inject["down"] = true
+	get_viewport().set_input_as_handled()
+
+
+## Which menu / answer row is under the mouse (-1 = none).
+func _row_at(mp: Vector2) -> int:
+	if not mnu.is_empty():
+		var opts: Array = mnu["opts"]
+		var mr := _menu_rect()
+		var vis := mini(_vis_rows(), opts.size())
+		for vi in vis:
+			var i: int = int(mnu["scroll"]) + vi
+			var yy: float = mr.position.y + 42 + vi * 24
+			if i < opts.size() and Rect2(mr.position.x + 8, yy - 3, mr.size.x - 16, 22).has_point(mp):
+				return i
+		return -1
+	if dlg.get("mode", "") == "ask" and dlg["shown"] >= (dlg["text"] as String).length():
+		var opts2: Array = dlg["opts"]
+		var w := 0
+		for o in opts2:
+			w = max(w, Art.text_width(str(o), 2))
+		var r := _box()
+		var oh := opts2.size() * 22 + 14
+		var orr := Rect2(r.end.x - w - 52, r.position.y - oh - 6, w + 44, oh)
+		for i in opts2.size():
+			if Rect2(orr.position.x, orr.position.y + 5 + i * 22, orr.size.x, 22).has_point(mp):
+				return i
+	return -1
+
+
+func _menu_rect() -> Rect2:
+	var opts: Array = mnu["opts"]
+	var right: Array = mnu["right"]
+	var vis := mini(_vis_rows(), opts.size())
+	var w := 300
+	for i in opts.size():
+		var rw := Art.text_width(str(right[i]), 2) + 24 if i < right.size() else 0
+		w = max(w, Art.text_width(str(opts[i]), 2) + rw + 60)
+	w = mini(w, 600)
+	var h: int = 40 + maxi(1, vis) * 24 + 8
+	return Rect2(320 - w / 2.0, mnu.get("y", 20.0), w, h)
 
 
 ## Phones have no keyboard to type into the game, so use the browser's pop-up box.
@@ -445,7 +523,7 @@ func _draw_hud() -> void:
 		var pulse := 0.6 + sin(t * 5.0) * 0.4
 		Art.draw_text(self, Vector2(12, 58), "CANDY RUMBLE!", Color(1.0, 0.45, 0.6, pulse), 1, true)
 	# car panel
-	if G.car["owned"]:
+	if G.car["owned"] and not Zn.is_zone(G.area):
 		var cr := Rect2(470, 6, 164, 36)
 		draw_rect(cr, Color(0.11, 0.08, 0.14, 0.8))
 		var fuel := float(G.car["fuel"]) / G.car_tank()

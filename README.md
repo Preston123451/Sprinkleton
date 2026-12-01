@@ -9,17 +9,17 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Mac:** download `Sprinkleton-v1.1.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
+- **Mac:** download `Sprinkleton-v1.2.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
   first time (the game isn't signed by Apple, so a normal double-click is blocked once). Mac doesn't
   auto-update yet: grab the new zip from this page when there's an update.
-- **Windows:** download `Sprinkleton-v1.1.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v1.2.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v1.1.0-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v1.2.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -123,6 +123,33 @@ Speedway racers.
 | Use item | Z |
 | Sugar Boost | X |
 
+## v1.2: THE BIGGEST UPDATE YET
+- **A bigger map** (360 x 340, up from 260 x 280). New land in the east and the south:
+  - **Starfall Heights** (north-east): the Space Center, Space Academy, Cosmo's Rockets, the Observatory, and
+    the **Starlight Estate**, the biggest house in town.
+  - **Sugar Coast** (east): a beach town on the Soda Sea, with a Dive Shop, a pier, a Lighthouse, Saltwater Taffy,
+    an aquarium, and the **Coral Villa** (it has its own pool).
+  - **Gummy Jungle** (south): the Jungle Temple, an Explorer Camp, the Banana Hut, and jungle gems to find.
+- **Underwater:** buy scuba gear and dive into the **Sugar Deep**: coral reefs, mer-folk, treasure chests, Soda Jellies
+  and a sunken galleon with Kraken Jr. inside. Watch your air! Got a submarine? It can dive anywhere, with no time limit.
+- **SPACE:** get a **Space License** (25,000), a **spaceship** (250,000) and a **Launch Pass** (500,000), then blast off.
+  Fly your rocket to the **Candy Moon** and **Planet Jawbreaker**, where you can mine crystals for big money.
+- **New story: THE STAR KID.** After the Candy Rumble a shooting star crashes, with a kid from the Candy Moon inside. Fix
+  her star pod (sunken galleon, Jungle Temple, Space Academy), then follow her to space and stop **Captain Cavity**.
+- **Much bigger houses:** every home now has real rooms (bedrooms, bathrooms, kitchens, living rooms, game rooms,
+  theaters, music rooms, pools) and new furniture you can use: sofas, bubble baths, pianos, fireplaces, pools.
+- **A butler in every good house** (Mint Mansion and up): free snacks, they'll bring your car around, a **limo ride to
+  anywhere** in town, tips, and saving.
+- **Real cars:** cars look like actual cars now. New ones: the Sugar Sedan and the Sprinkle Sports Car. Beat the Candy Rumble
+  boss and Gina gives you the **Victory Roadster for FREE**.
+- **More settings:** auto-run, minimap size (or off), 12/24-hour clock, battery saver (30 FPS), show FPS, window size,
+  sharp pixels, and save-when-you-leave (phones).
+- **PC:** the mouse works in menus and dialogs (hover, click, right-click = back, wheel = scroll). F11 = fullscreen,
+  F12 = screenshot.
+- **Phones:** Slide & tap controls, see-through and resizable buttons, left-handed mode, a sound fix for iPhone, and saving
+  when you switch apps.
+- 11 new stickers, 7 new enemies, and lots of new people to meet.
+
 ## v1.1: Play on your phone, in a browser, or on a Chromebook
 - **Web version:** https://preston123451.github.io/Sprinkleton/ runs the whole game in a browser.
 - **Touch controls:** on-screen D-pad, A / B, MENU, MAP, CAR and zoom buttons. On wide phones they sit
@@ -222,7 +249,7 @@ Speedway racers.
 ## Developer notes
 - All art, music, and sound are generated in code (`scripts/art.gd`, `scripts/sfx.gd`).
 - The logo and app icon are generated too: `python3 tools/make_logo.py` (needs Pillow) rewrites `logo.png` and `icon.png`.
-- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--lake`, `--settings`, `--v1`, `--savecompat`, `--touch`;
+- Automated tests: `godot --headless --path . -- --autotest` (also `--boss`, `--map`, `--life`, `--hero`, `--v3`, `--gp`, `--jobs`, `--cars`, `--decor`, `--lake`, `--settings`, `--v1`, `--savecompat`, `--touch`, `--v12`;
   multiplayer: run `-- --autotest --mp-host --mp-port=24611` and `-- --autotest --mp-join=127.0.0.1 --mp-port=24611` together;
   `--gpsim` prints a Grand Prix balance sweep).
   Tests use their own TEST_ONLY save file and never touch the real save.

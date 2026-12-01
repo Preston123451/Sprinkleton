@@ -263,7 +263,7 @@ func talk_butler() -> void:
 	if not G.flag("butler_met_" + home):
 		G.set_flag("butler_met_" + home)
 		await say(nm, "Welcome home, %s. I am %s, your butler. Snacks, your car, a ride anywhere in town... just ring." % [G.player_name, nm], look)
-	while true:
+	if true:
 		var opts := ["A snack, please", "Bring my car around", "Limo ride (go anywhere)", "What should I do next?", "Save my game", "That's all"]
 		var c: int = await ask(nm, ["How may I help, %s?" % G.player_name, "At your service.", "Shall I polish the gumdrops?"].pick_random(), opts, look)
 		match c:
@@ -275,8 +275,7 @@ func talk_butler() -> void:
 			1:
 				await _car_service(nm, look)
 			2:
-				if await limo(nm, look):
-					return
+				await limo(nm, look)
 			3:
 				var gl: Array = Jr.goals()
 				await say(nm, "If I may... " + (str(gl[0]) if gl.size() > 0 else "Perhaps a nap?"), look)

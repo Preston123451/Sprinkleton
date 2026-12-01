@@ -1639,7 +1639,7 @@ func cars_test() -> void:
 	G.save_game()
 	G.load_game()
 	print("after reload: model ", G.car_model(), " owned ", G.cars_owned())
-	results.append(("OK " if G.car_model() == "limo" and G.cars_owned().size() == 6 else "FAIL ") + "car survives save/load")
+	results.append(("OK " if G.car_model() == "limo" and G.cars_owned().size() == G.CAR_ORDER.size() else "FAIL ") + "car survives save/load")
 	var fails := 0
 	for r in results:
 		if not str(r).begins_with("OK"):
@@ -1676,7 +1676,7 @@ func decor_test() -> void:
 	G.mode = "world"
 	# cursor-driven placement of the plant (cursor starts in front of the player)
 	auto = false
-	W.pos = Vector2(3 * 16 + 8, 5 * 16 + 12)
+	W.pos = Vector2(5 * 16 + 8, 12 * 16 + 12)   # v1.2: the cottage's big front hall
 	W.dir = "up"
 	var flow := {"done": false}
 	W.busy = true   # like the real Menu > Decorate Home (world.run)
@@ -2913,12 +2913,16 @@ func v12_test() -> void:
 	await step("LIFTOFF", Story3.launch, 40)
 	_check(G.area == "orbit", "launched into space!")
 	# flying the ship
+	pattern = ["ok"]
+	while G.ui.blocking():
+		await get_tree().process_frame
 	var p0: Vector2 = W.pos
 	W.busy = false
 	pattern = ["zoom_in"]
 	Input.action_press("up")
-	for i in 20:
+	for i in 40:
 		await get_tree().process_frame
+	print("ship ", p0, " -> ", W.pos)
 	Input.action_release("up")
 	W.busy = true
 	pattern = ["ok"]
@@ -3073,6 +3077,23 @@ func tour() -> void:
 		G.car["model"] = m
 		W.place_car(Vector2i(71, 51))
 		await stop.call("car_" + m, 1.2)
+	G.flags["s3"] = 1
+	W.set_area("out", Vector2i(338, 98))
+	await stop.call("pod")
+	W.set_area("out", Vector2i(300, 30))
+	await stop.call("rocket_on_pad")
+	W.enter_building("estate")
+	W.busy = false
+	S.talk.call("butler")
+	await wait(1.0)
+	G.inject["ok"] = true
+	await stop.call("butler")
+	G.ui.dlg = {}
+	G.ui.mnu = {}
+	W.busy = true
+	Opt.more_menu.call()
+	await stop.call("more_settings")
+	G.ui.mnu = {}
 	W.set_area("out", Vector2i(312, 24))
 	G.ui.show_map.call()
 	await stop.call("bigmap", 3.0)

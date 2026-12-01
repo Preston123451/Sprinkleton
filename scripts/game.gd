@@ -1,7 +1,7 @@
 extends Node
 ## Global game state, input helper, and save/load. Autoloaded as "G".
 
-const VERSION := "1.1.0"
+const VERSION := "1.2.0"
 var SAVE_PATH := "user://sprinkleton_save.json"
 var BACKUP_PATH := "user://sprinkleton_save.bak.json"
 const DAY_START := 6 * 60        # 6:00 AM

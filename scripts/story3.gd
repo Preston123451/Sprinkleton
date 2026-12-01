@@ -94,6 +94,9 @@ func on_morning() -> String:
 	if step() == 0 and G.flag("boss_done") and G.day >= 2:
 		set_step(1)
 		return "BREAKING NEWS: A shooting star CRASHED in Starfall Heights last night! Folks say it's still glowing..."
+	if step() >= 7 and not G.flag("star_news"):
+		G.set_flag("star_news")
+		return "SPRINKLE TIMES: 'LOCAL KID SAVES THE MOON!' Sprinkleton throws a parade. Nova waves from the Candy Moon every night."
 	if G.flag("boss_done") and not G.flag("victory_gift") and not G.flag("victory_news"):
 		G.set_flag("victory_news")
 		return "Gina Gears says: 'HERO! Come to the Turbo Taffy Garage. I've got a FREE car with your name on it!'"
