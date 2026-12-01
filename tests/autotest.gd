@@ -207,6 +207,12 @@ func run() -> void:
 	if OS.get_cmdline_user_args().has("--shots3"):
 		await shots3()
 		return
+	if OS.get_cmdline_user_args().has("--tour"):
+		await tour()
+		return
+	if OS.get_cmdline_user_args().has("--v12"):
+		await v12_test()
+		return
 	if OS.get_cmdline_user_args().has("--v1"):
 		await v1_test()
 		return
@@ -1958,7 +1964,7 @@ func settings_test() -> void:
 	Opt.text_speed = 1
 	# admin: wrong code first
 	next_names = ["letmein"]
-	pattern = ["down", "down", "down", "down", "down", "down", "ok", "cancel", "cancel"]
+	pattern = ["down", "down", "down", "down", "down", "down", "down", "ok", "cancel", "cancel"]   # v1.2: Admin Panel is 8th
 	await step("admin wrong code", Opt.settings_menu, 30)
 	_check(not Opt.admin, "wrong code is refused")
 	next_names = ["fcsewq2"]
@@ -2649,4 +2655,428 @@ func touch_test() -> void:
 			fails += 1
 			print("  ", r)
 	print("TOUCH RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
+
+
+# ================================================================== v1.2: the biggest update
+## Can you walk from `from` to every tile in `goals` (outdoors)? Returns the ones you can't reach.
+func _out_unreachable(from: Vector2i, goals: Array) -> Array:
+	var W = G.world
+	var seen := {from: true}
+	var q := [from]
+	var head := 0
+	while head < q.size():
+		var p: Vector2i = q[head]
+		head += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = p + d
+			if seen.has(n) or n.x < 0 or n.y < 0 or n.x >= W.W or n.y >= W.H:
+				continue
+			var tt: int = W.T(n.x, n.y)
+			if tt in W.SOLID and tt != W.GATE and tt != W.DOOR:
+				continue
+			if tt == W.WATER or tt == W.CANYON:
+				continue
+			seen[n] = true
+			if tt != W.DOOR:
+				q.append(n)
+	var out := []
+	for g in goals:
+		if not seen.has(g):
+			out.append(g)
+	return out
+
+
+## Inside an area: which of `goals` can't be reached from `from` (a goal counts if you can stand next to it).
+func _in_unreachable(tiles: PackedByteArray, w: int, h: int, from: Vector2i, goals: Array) -> Array:
+	var W = G.world
+	var seen := {from: true}
+	var q := [from]
+	var head := 0
+	while head < q.size():
+		var p: Vector2i = q[head]
+		head += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = p + d
+			if seen.has(n) or n.x < 0 or n.y < 0 or n.x >= w or n.y >= h:
+				continue
+			var tt := int(tiles[n.y * w + n.x])
+			if tt in W.SOLID or tt == W.WATER:
+				continue
+			seen[n] = true
+			q.append(n)
+	var out := []
+	for g in goals:
+		var ok: bool = seen.has(g)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if seen.has(g + d):
+				ok = true
+			# shopkeepers: you talk to them across the counter
+			var mid: Vector2i = g + d
+			if mid.x >= 0 and mid.y >= 0 and mid.x < w and mid.y < h and int(tiles[mid.y * w + mid.x]) == W.COUNTER and seen.has(g + d * 2):
+				ok = true
+		if not ok:
+			out.append(g)
+	return out
+
+
+func v12_test() -> void:
+	var W = G.world
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.clock = 10 * 60
+	G.lv = 40
+	G.hp = G.max_hp()
+	W.set_area("out", Vector2i(42, 32))
+	W.busy = true   # the world ignores the tester's button mashing; each step drives the game itself
+	# ---- the map got bigger, and every door can be reached on foot
+	_check(W.W == 360 and W.H == 340, "the map is bigger (360 x 340)")
+	var doors := []
+	var names := {}
+	for b in W.BUILDINGS + Zn.BUILDINGS:
+		var d: Vector2i = W.building_door(b["id"]) + Vector2i(0, 1)
+		doors.append(d)
+		names[d] = b["id"]
+	var bad := _out_unreachable(Vector2i(42, 32), doors)
+	var bad_names := []
+	for d in bad:
+		bad_names.append(names[d])
+	print("unreachable doors: ", bad_names)
+	_check(bad.is_empty(), "every building door can be walked to from City Hall")
+	_check(_out_unreachable(Vector2i(42, 32), [Zn.DIVE_SPOT + Vector2i(-1, 0), Vector2i(Zn.LAUNCH_PAD.position.x, Zn.LAUNCH_PAD.position.y)] + Zn.jungle_spots_all()).is_empty(), "dive spot, launch pad and jungle gems are reachable")
+	# ---- every room and zone: the way in leads to the way out, to every NPC, and to the important stuff
+	var problems := []
+	for id in W.interiors:
+		W.set_area(id, Vector2i(1, 1))
+		var it: Dictionary = W.interior
+		var dd: Dictionary = W.interiors[id]
+		var entry: Vector2i = dd.get("entry", Vector2i(int(it["w"] / 2), it["h"] - 2))
+		var goals := []
+		for y in it["h"]:
+			for x in it["w"]:
+				var tt := int(it["tiles"][y * it["w"] + x])
+				if tt in [W.EXIT, W.BED, W.PAD, W.HATCH, W.LEVER, W.CHEST, W.CRYSTAL_ORE]:
+					goals.append(Vector2i(x, y))
+		for n in dd.get("npc", []):
+			if S.npc_visible(n[0]) and not (id == "temple" and n[0] == "golem") and not (id == "wreck" and n[0] == "kraken"):
+				goals.append(Vector2i(n[1], n[2]))
+		if id == "temple" or id == "wreck":
+			goals = goals.filter(func(g): return g.y >= 9 or id == "wreck")
+		var miss := _in_unreachable(it["tiles"], it["w"], it["h"], entry, goals)
+		if not miss.is_empty():
+			problems.append("%s: %s" % [id, str(miss)])
+	print("room problems: ", problems)
+	_check(problems.is_empty(), "every room/zone: entrance reaches the exit, beds, pads, chests, levers and NPCs")
+	# ---- houses are MUCH bigger and the good ones have a butler
+	var small_ok := true
+	for h in L.HOMES:
+		var d2: Dictionary = W.interiors[h]
+		if int(d2["w"]) * int(d2["h"]) < 280:
+			small_ok = false
+		var has_b := false
+		for n in d2["npc"]:
+			if n[0] == "butler":
+				has_b = true
+		if has_b != Hm.has_butler(h):
+			small_ok = false
+			print("butler mismatch in ", h)
+	_check(small_ok, "all houses are big, butlers in every good house")
+	_check(int(W.interiors["estate"]["w"]) >= 50, "Starlight Estate is HUGE")
+	# ---- art: every tile, person, enemy, ship and car has a picture
+	var missing := []
+	for tt in W.TILE_TEX:
+		if not Art.tiles.has(W.TILE_TEX[tt]):
+			missing.append(W.TILE_TEX[tt])
+	var looks := []
+	for n in Zn.OUT_NPCS:
+		looks.append(n[3])
+	for id in W.interiors:
+		for n in W.interiors[id].get("npc", []):
+			looks.append(n[3])
+	for e in ["seajelly", "eel", "kraken", "golem", "pirate", "rockbit", "cavity"]:
+		looks.append(Data.ENEMIES[e]["sprite"])
+	for lk in looks:
+		if not Art.tex.has(lk) and not Art.tex.has(lk + "_down_0"):
+			missing.append(lk)
+	for m in G.CAR_ORDER:
+		if not Art.tex.has(G.car_tex_key(m)):
+			missing.append(G.car_tex_key(m))
+	for s in Story3.SHIP_ORDER:
+		if not Art.tex.has("ship_" + s):
+			missing.append("ship_" + s)
+	print("missing art: ", missing)
+	_check(missing.is_empty(), "every new tile/person/enemy/ship/car has art")
+	# ---- diving from the pier (with an air timer)
+	W.set_area("out", Zn.DIVE_SPOT + Vector2i(-1, 0))
+	W.dir = "right"
+	G.add_item("scuba")
+	pattern = ["ok"]
+	await step("dive from the pier", Zn.dive_from_pier, 20)
+	_check(G.area == "reef" and Zn.oxygen > 100.0, "diving puts you in the Sugar Deep with air")
+	Zn.oxygen = 0.3
+	Zn.critters.clear()
+	W.busy = false
+	pattern = ["ok"]
+	for i in 240:
+		await get_tree().process_frame
+		if G.area == "out":
+			break
+	while W.busy:
+		await get_tree().process_frame
+	_check(G.area == "out", "running out of air takes you back up")
+	W.busy = true
+	pattern = ["ok"]
+	# ---- the submarine dives anywhere and stays down
+	G.xset("boats", ["sub"])
+	G.xset("boat", "sub")
+	W.set_area("out", Vector2i(70, 151))
+	Lake.boating = true
+	await step("sub dive", Zn.dive_sub, 20)
+	_check(G.area == "reef" and Zn.in_sub, "your sub can dive into the Sugar Deep")
+	Zn.critters.clear()
+	W.busy = false
+	pattern = ["zoom_in"]
+	for i in 30:
+		await get_tree().process_frame
+	W.busy = true
+	pattern = ["ok"]
+	_check(G.area == "reef", "no air timer in the sub")
+	await step("sub surface", Zn.surface, 20)
+	_check(G.area == "out" and Lake.boating, "surfacing puts you back in your sub on the water")
+	Lake.boating = false
+	# ---- THE STAR KID
+	G.set_flag("boss_done")
+	G.day = 3
+	G.flags["s3"] = 0
+	Story3.on_morning()
+	_check(Story3.step() == 1, "the shooting star crashes after the Candy Rumble")
+	W.set_area("out", Vector2i(338, 97))
+	pattern = ["ok"]
+	await step("meet Nova", S.talk.bind("nova"), 60)
+	_check(Story3.step() == 2, "Nova asks for help")
+	# the sunken galleon: Kraken Jr. + the Star Core
+	W.set_area("reef", Zn.REEF_HATCH)
+	W.dir = "up"
+	await step("into the wreck", Zn._enter_wreck, 20)
+	print("after wreck: area=", G.area, " busy=", W.busy)
+	_check(G.area == "wreck", "the hatch leads into the sunken galleon")
+	G.hp = G.max_hp()
+	pattern = ["ok"]
+	await step("Kraken Jr.", S.talk.bind("kraken"), 240)
+	_check(G.flag("kraken_done"), "beat Kraken Jr.")
+	await step("star chest", Zn._open_chest.bind(Vector2i(30, 3)), 20)
+	_check(G.has_item("star_core"), "got the Star Core")
+	# the Jungle Temple: levers in the right order, then the golem
+	W.enter_building("temple")
+	await get_tree().process_frame
+	G.xset("temple_seq", [])
+	await step("wrong lever", Zn._pull_lever.bind(Zn.LEVERS[0]), 20)
+	_check(not G.flag("temple_open"), "the wrong lever resets the puzzle")
+	for li in Zn.TEMPLE_ORDER:
+		await step("lever %d" % li, Zn._pull_lever.bind(Zn.LEVERS[li]), 20)
+	_check(G.flag("temple_open"), "moon, sun, star opens the temple gate")
+	var tt2: int = W.tile_at(16, 8)
+	_check(not (tt2 in W.SOLID), "the gate is open in the room itself")
+	_check(_in_unreachable(W.interior["tiles"], W.interior["w"], W.interior["h"], Vector2i(16, 18), [Vector2i(16, 3)]).is_empty(), "the inner chest can be reached")
+	G.hp = G.max_hp()
+	await step("Gumdrop Golem", S.talk.bind("golem"), 240)
+	_check(G.flag("golem_done"), "beat the Gumdrop Golem")
+	await step("temple chest", Zn._open_chest.bind(Vector2i(16, 3)), 20)
+	_check(G.has_item("comet_fin"), "got the Comet Fin")
+	G.add_item("nav_chip")
+	W.set_area("out", Vector2i(338, 97))
+	G.mode = "world"
+	await step("fix the pod", S.talk.bind("nova"), 60)
+	print("after pod: s3=", Story3.step(), " parts=", Story3.parts(), " items=", G.items)
+	_check(Story3.step() == 4 and G.coins >= 10000, "Nova flies home (+10,000)")
+	# ---- the space program
+	W.set_area("out", Vector2i(Zn.LAUNCH_PAD.position.x, Zn.LAUNCH_PAD.position.y))
+	await step("launch without a license", Story3.launch, 20)
+	_check(G.area == "out", "no license, no launch")
+	G.coins = 2000000
+	W.enter_building("rockets")
+	pattern = ["ok"]
+	_stop_when(func(): return Story3.ship_model() != "")
+	await step("buy a spaceship", Story3.t_cosmo, 40)
+	print("after cosmo: ship=", Story3.ship_model(), " coins=", G.coins, " ships=", Story3.ships_owned())
+	_check(Story3.ship_model() == "skipper" and G.coins == 2000000 - 250000, "bought the Star Skipper (250,000)")
+	G.set_flag("license_paid")
+	G.set_flag("space_license")
+	W.enter_building("spacecenter")
+	pattern = ["ok"]
+	_stop_when(func(): return G.flag("space_pass"), ["up", "ok"])   # then pick "Bye" (the last answer)
+	await step("buy a launch pass", Story3.t_vega, 40)
+	_check(G.flag("space_pass") and G.coins == 2000000 - 250000 - 500000, "bought the Launch Pass (500,000)")
+	W.set_area("out", Vector2i(Zn.LAUNCH_PAD.position.x, Zn.LAUNCH_PAD.position.y))
+	pattern = ["ok"]
+	await step("LIFTOFF", Story3.launch, 40)
+	_check(G.area == "orbit", "launched into space!")
+	# flying the ship
+	var p0: Vector2 = W.pos
+	W.busy = false
+	pattern = ["zoom_in"]
+	Input.action_press("up")
+	for i in 20:
+		await get_tree().process_frame
+	Input.action_release("up")
+	W.busy = true
+	pattern = ["ok"]
+	_check(W.pos.y < p0.y - 20.0, "the spaceship flies")
+	await step("land on the moon", Zn.land.bind("moon"), 60)
+	_check(G.area == "moon" and Story3.step() == 5, "landed on the Candy Moon, Nova asks for help")
+	Zn.critters.clear()
+	G.hp = G.max_hp()
+	pattern = ["ok"]
+	await step("Captain Cavity", S.talk.bind("cavity"), 300)
+	_check(Story3.step() == 7 and G.has_item("star_badge"), "beat Captain Cavity, saved the Candy Moon")
+	await step("take off", Zn.take_off, 30)
+	_check(G.area == "orbit", "took off from the moon")
+	await step("land on Jawbreaker", Zn.land.bind("jawbreaker"), 30)
+	_check(G.area == "jawbreaker", "landed on Planet Jawbreaker")
+	Zn.critters.clear()
+	var c0 := G.coins
+	await step("mine without a pick", Zn._mine.bind(Zn.ORE_SPOTS[0]), 20)
+	_check(G.coins == c0, "can't mine without a Space Pick")
+	G.add_item("space_pick")
+	await step("mine", Zn._mine.bind(Zn.ORE_SPOTS[0]), 20)
+	_check(G.coins > c0, "mining a crystal pays")
+	var c1 := G.coins
+	await step("mine again", Zn._mine.bind(Zn.ORE_SPOTS[0]), 20)
+	_check(G.coins == c1, "a crystal only once a day")
+	await step("take off 2", Zn.take_off, 30)
+	await step("land home", Zn.land.bind("home"), 30)
+	_check(G.area == "out", "landed back home at the Space Center")
+	# ---- big houses + the butler
+	G.set_flag("own_estate")
+	W.enter_building("estate")
+	await get_tree().process_frame
+	var bn := false
+	for n in W.npcs:
+		if n["id"] == "butler":
+			bn = true
+	_check(bn, "the Starlight Estate has a butler")
+	pattern = ["ok"]
+	await step("limo ride", Hm.limo.bind("Lord Marzipan III", "butler"), 30)
+	_check(G.area == "out" and W.pos.distance_to(Vector2(W.building_door("hall")) * 16.0) < 64.0, "the butler's limo drives you to City Hall")
+	# ---- Gina's free car
+	G.flags.erase("victory_gift")
+	W.enter_building("garage")
+	pattern = ["ok"]
+	await step("victory gift", S.victory_gift, 30)
+	_check("victory" in G.cars_owned(), "Gina gives the hero the Victory Roadster")
+	# ---- jungle gems
+	W.set_area("out", Vector2i(42, 32))
+	var spots: Array = Zn.jungle_spots()
+	if spots.size() > 0:
+		await step("jungle gem", S.pickup.bind(spots[0]), 20)
+	_check(G.has_item("jungle_gem"), "picked up a jungle gem")
+	# ---- settings
+	Opt.auto_run = true
+	Opt.minimap = 2
+	Opt.clock24 = true
+	Opt.save_settings()
+	Opt.auto_run = false
+	Opt.minimap = 1
+	Opt.clock24 = false
+	Opt.load_settings()
+	_check(Opt.auto_run and Opt.minimap == 2 and Opt.clock24, "More settings are saved")
+	G.clock = 15 * 60
+	_check(G.clock_text() == "15:00", "24-hour clock")
+	Opt.auto_run = false
+	Opt.minimap = 1
+	Opt.clock24 = false
+	Opt.save_settings()
+	# ---- stickers
+	X.check_stickers()
+	var st: Dictionary = G.xdict("stickers")
+	_check(st.has("deep_diver") and st.has("space_hero") and st.has("victory_lap") and st.has("temple_raider"), "new stickers unlock")
+	var fails := 0
+	for r in results:
+		if not str(r).begins_with("OK"):
+			fails += 1
+			print("  ", r)
+	print("V12 RESULTS: ", results.size(), " steps, ", fails, " problems")
+	get_tree().quit()
+
+
+## When cond() becomes true, switch the tester's buttons (to back out of shop menus).
+func _stop_when(cond: Callable, pat: Array = ["cancel"]) -> void:
+	while not cond.call():
+		await get_tree().process_frame
+	pattern = pat
+
+
+## Visual tour of the v1.2 places (for screenshots from the web build). Prints "TOUR <name>" at each stop.
+func tour() -> void:
+	var W = G.world
+	auto = false
+	Engine.time_scale = 1.0
+	G.reset()
+	G.player_name = "Tester"
+	G.mode = "world"
+	G.clock = 11 * 60
+	G.lv = 30
+	G.coins = 999999
+	G.car["owned"] = true
+	G.xset("ships", ["skipper"])
+	G.xset("ship", "skipper")
+	G.set_flag("boss_done")
+	G.flags["s3"] = 2
+	for h in L.HOME_ORDER:
+		G.set_flag("own_" + h)
+	W.busy = true
+	var stop := func(name: String, sec: float = 2.5) -> void:
+		print("TOUR ", name)
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window.__tour = %s; window.__tour_n = (window.__tour_n || 0) + 1;" % JSON.stringify(name))
+		await wait(sec)
+	W.set_area("out", Vector2i(312, 24))
+	await stop.call("starfall")
+	W.set_area("out", Vector2i(330, 172))
+	await stop.call("coast")
+	W.set_area("out", Vector2i(338, 97))
+	await stop.call("crash_nova")
+	W.set_area("out", Vector2i(148, 298))
+	await stop.call("jungle")
+	G.add_item("scuba")
+	Zn.in_sub = false
+	await Zn.enter_zone("reef", Vector2i(20, 22), {"kind": "pier"})
+	await stop.call("reef_merville")
+	W.pos = Vector2(Zn.REEF_HATCH.x * 16 + 8, (Zn.REEF_HATCH.y + 2) * 16 + 8)
+	await stop.call("reef_wreck")
+	await Zn._enter_wreck()
+	await stop.call("wreck")
+	W.enter_building("temple")
+	await stop.call("temple")
+	await Zn.enter_zone("orbit", Vector2i(90, 30))
+	await stop.call("orbit_moon")
+	W.pos = Vector2(60 * 16, 62 * 16)
+	await stop.call("orbit_home")
+	await Zn.enter_zone("moon")
+	W.pos = Vector2(32 * 16, 16 * 16)
+	await stop.call("moon_base")
+	W.pos = Vector2(54 * 16 + 8, 13 * 16)
+	await stop.call("moon_reactor")
+	await Zn.enter_zone("jawbreaker")
+	await stop.call("jawbreaker")
+	W.enter_building("estate")
+	await stop.call("estate_door")
+	W.pos = Vector2(10 * 16, 8 * 16)
+	await stop.call("estate_rooms")
+	W.pos = Vector2(46 * 16, 10 * 16)
+	await stop.call("estate_pool")
+	W.enter_building("cottage")
+	await stop.call("cottage")
+	W.set_area("out", Vector2i(69, 51))
+	for m in ["sedan", "sports", "victory", "jeep", "truck", "limo", "racer"]:
+		G.car["model"] = m
+		W.place_car(Vector2i(71, 51))
+		await stop.call("car_" + m, 1.2)
+	W.set_area("out", Vector2i(312, 24))
+	G.ui.show_map.call()
+	await stop.call("bigmap", 3.0)
+	print("TOUR done")
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__tour = 'done'; window.__tour_n = (window.__tour_n || 0) + 1;")
 	get_tree().quit()

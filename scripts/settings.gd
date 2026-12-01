@@ -28,6 +28,18 @@ var touch_size := 1       # index into TOUCH_SIZES
 var touch_lefty := false  # mirror the controls (D-pad on the right)
 var touch_bigger := false # wide phones: bigger game with the buttons on top of it
 
+# v1.2 "More settings"
+const MINIMAPS := ["Off", "Normal", "Big"]
+const WINDOW_SIZES := [["960 x 540", Vector2i(960, 540)], ["1280 x 720", Vector2i(1280, 720)], ["1600 x 900", Vector2i(1600, 900)], ["1920 x 1080", Vector2i(1920, 1080)]]
+var auto_run := false     # run all the time (hold B to walk)
+var minimap := 1          # 0 off, 1 normal, 2 big
+var clock24 := false
+var battery := false      # 30 FPS cap (phones get warm less, batteries last longer)
+var win_size := 1         # index into WINDOW_SIZES (PC, windowed)
+var sharp := false        # pixel-perfect (integer) scaling
+var save_on_leave := true # save when you switch away from the game (phones / browser)
+var show_fps := false
+
 # admin (only for this session, after typing the code)
 var admin := false
 var god_mode := false
@@ -62,6 +74,16 @@ func load_settings() -> void:
 		touch_size = clampi(int(tc.get("size", 1)), 0, TOUCH_SIZES.size() - 1)
 		touch_lefty = bool(tc.get("lefty", false))
 		touch_bigger = bool(tc.get("bigger", false))
+	var mo = d.get("more", {})
+	if typeof(mo) == TYPE_DICTIONARY:
+		auto_run = bool(mo.get("auto_run", false))
+		minimap = clampi(int(mo.get("minimap", 1)), 0, 2)
+		clock24 = bool(mo.get("clock24", false))
+		battery = bool(mo.get("battery", false))
+		win_size = clampi(int(mo.get("win_size", 1)), 0, WINDOW_SIZES.size() - 1)
+		sharp = bool(mo.get("sharp", false))
+		save_on_leave = bool(mo.get("save_on_leave", true))
+		show_fps = bool(mo.get("show_fps", false))
 	keys = {}
 	var k: Dictionary = d.get("keys", {})
 	for a in k:
@@ -70,7 +92,9 @@ func load_settings() -> void:
 
 func save_settings() -> void:
 	var d := {"music": music_vol, "sfx": sfx_vol, "fullscreen": fullscreen, "text_speed": text_speed, "keys": keys,
-		"touch": {"style": touch_style, "opacity": touch_opacity, "size": touch_size, "lefty": touch_lefty, "bigger": touch_bigger}}
+		"touch": {"style": touch_style, "opacity": touch_opacity, "size": touch_size, "lefty": touch_lefty, "bigger": touch_bigger},
+		"more": {"auto_run": auto_run, "minimap": minimap, "clock24": clock24, "battery": battery, "win_size": win_size, "sharp": sharp,
+			"save_on_leave": save_on_leave, "show_fps": show_fps}}
 	var f := FileAccess.open(_path(), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
@@ -84,7 +108,16 @@ func apply() -> void:
 	for p in Sfx.players:
 		p.volume_db = linear_to_db(maxf(0.0001, 0.5 * sfx_vol / 7.0))
 	if not OS.get_cmdline_user_args().has("--autotest") and DisplayServer.get_name() != "headless":
+		var was_full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+		if not fullscreen and not OS.has_feature("web") and not OS.has_feature("mobile") and (was_full or not _sized):
+			_sized = true
+			var sz: Vector2i = WINDOW_SIZES[win_size][1]
+			DisplayServer.window_set_size(sz)
+			var scr := DisplayServer.screen_get_usable_rect()
+			DisplayServer.window_set_position(scr.position + (scr.size - sz) / 2)
+	Engine.max_fps = 30 if battery else 0
+	get_tree().root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_INTEGER if sharp else Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	for a in keys:
 		_bind(a, int(keys[a]))
 
@@ -133,7 +166,37 @@ func key_name(action: String) -> String:
 	return " / ".join(PackedStringArray(names.slice(0, 2)))
 
 
+var _sized := false
+
+
+## Phones/browsers: save when you switch away (so closing the app never loses your progress).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if save_on_leave and (OS.has_feature("web") or OS.has_feature("mobile") or what == NOTIFICATION_WM_CLOSE_REQUEST):
+			quick_save()
+
+
+func quick_save() -> void:
+	if G.test_mode or G.world == null or G.mode != "world" or G.world.busy or G.ui.blocking() or G.player_name == "":
+		return
+	if not G.world.visible:
+		return
+	S.save_now()
+
+
 func _input(event: InputEvent) -> void:
+	# PC hotkeys: F11 fullscreen, F12 screenshot
+	if event is InputEventKey and event.pressed and not event.echo and not capturing:
+		if event.keycode == KEY_F11 and not OS.has_feature("web"):
+			fullscreen = not fullscreen
+			apply()
+			save_settings()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_F12:
+			screenshot()
+			get_viewport().set_input_as_handled()
+			return
 	if capturing and event is InputEventKey and event.pressed and not event.echo:
 		capturing = false
 		get_viewport().set_input_as_handled()
@@ -143,11 +206,11 @@ func _input(event: InputEvent) -> void:
 # ================================================================== settings menu
 func settings_menu() -> void:
 	while true:
-		var opts := ["Music volume", "Sound effects volume", "Fullscreen", "Text speed", "Controls", "Reset to defaults", "Admin Panel", "Back"]
-		var right := ["%d/10" % music_vol, "%d/10" % sfx_vol, "ON" if fullscreen else "OFF", TEXT_SPEEDS[text_speed][0], "", "", "UNLOCKED" if admin else "", ""]
+		var opts := ["Music volume", "Sound effects volume", "Fullscreen", "Text speed", "Controls", "More settings", "Reset to defaults", "Admin Panel", "Back"]
+		var right := ["%d/10" % music_vol, "%d/10" % sfx_vol, "ON" if fullscreen else "OFF", TEXT_SPEEDS[text_speed][0], "", "", "", "UNLOCKED" if admin else "", ""]
 		var descs := ["How loud the music is (0 = off).", "How loud the sound effects are.", "Fill the whole screen.",
-			"How fast the dialogue text appears.", "Change which keys do what.", "Put every setting back to normal.",
-			"For the game's owner. Needs a secret code.", ""]
+			"How fast the dialogue text appears.", "Change which keys do what.", "Auto-run, minimap, clock, battery saver, window size...",
+			"Put every setting back to normal.", "For the game's owner. Needs a secret code.", ""]
 		var mobile := show_mobile()
 		if mobile:
 			opts.insert(4, "Mobile controls")
@@ -184,16 +247,25 @@ func settings_menu() -> void:
 			4:
 				await controls_menu()
 			5:
+				await more_menu()
+			6:
 				music_vol = 6
 				sfx_vol = 7
 				fullscreen = false
 				text_speed = 1
 				_reset_touch()
+				auto_run = false
+				minimap = 1
+				clock24 = false
+				battery = false
+				sharp = false
+				show_fps = false
+				save_on_leave = true
 				keys = {}
 				_reset_keys()
 				apply()
 				G.ui.toast("Settings reset!", Color("8ef04a"))
-			6:
+			7:
 				if not admin:
 					var code: String = await G.ui.enter_name("Admin code?", 20)
 					if code.strip_edges().sha256_text() == ADMIN_HASH:
@@ -213,6 +285,56 @@ func settings_menu() -> void:
 
 ## Show the "Mobile controls" settings: in the browser/phone versions, or whenever the
 ## touch controls are on screen.
+func screenshot() -> void:
+	var img := get_viewport().get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute("user://screenshots")
+	var path := "user://screenshots/sprinkleton_%s.png" % Time.get_datetime_string_from_system().replace(":", "-")
+	img.save_png(path)
+	if G.ui:
+		G.ui.toast("Screenshot saved! (%s)" % ProjectSettings.globalize_path(path).get_file(), Color("8ef04a"))
+
+
+func more_menu() -> void:
+	var sel := 0
+	while true:
+		var pc := not OS.has_feature("web") and not OS.has_feature("mobile")
+		var opts := ["Auto-run", "Minimap", "Clock", "Battery saver (30 FPS)", "Show FPS"]
+		var right := ["ON" if auto_run else "OFF", MINIMAPS[minimap], "24-hour" if clock24 else "12-hour", "ON" if battery else "OFF", "ON" if show_fps else "OFF"]
+		var descs := ["Always run (hold B / X / Shift to walk instead).", "Show the little map in the corner. Big = easier to read on a phone.",
+			"12-hour (3:00 PM) or 24-hour (15:00) clock.", "Runs at 30 frames per second. Phones stay cooler and the battery lasts longer.",
+			"Shows how many frames per second the game is running at."]
+		if pc:
+			opts.append_array(["Window size", "Sharp pixels"])
+			right.append_array([WINDOW_SIZES[win_size][0], "ON" if sharp else "OFF"])
+			descs.append_array(["How big the game window is (when not fullscreen). F11 = fullscreen, F12 = screenshot.",
+				"Pixel-perfect scaling: crisper pixels, maybe with black borders."])
+		else:
+			opts.append("Save when I leave")
+			right.append("ON" if save_on_leave else "OFF")
+			descs.append("Saves your game when you switch apps or close the browser, so you never lose progress.")
+		opts.append("Back")
+		right.append("")
+		descs.append("")
+		var i = await G.ui.menu("MORE SETTINGS", opts, right, descs, true, sel)
+		if i < 0 or i == opts.size() - 1:
+			return
+		sel = i
+		match opts[i]:
+			"Auto-run": auto_run = not auto_run
+			"Minimap": minimap = (minimap + 1) % MINIMAPS.size()
+			"Clock": clock24 = not clock24
+			"Battery saver (30 FPS)": battery = not battery
+			"Show FPS": show_fps = not show_fps
+			"Window size":
+				win_size = (win_size + 1) % WINDOW_SIZES.size()
+				_sized = false
+			"Sharp pixels": sharp = not sharp
+			"Save when I leave": save_on_leave = not save_on_leave
+		apply()
+		Sfx.play("select")
+		save_settings()
+
+
 func show_mobile() -> bool:
 	return Touch.active or OS.has_feature("web") or OS.has_feature("mobile")
 

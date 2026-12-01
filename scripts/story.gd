@@ -33,7 +33,7 @@ func W() -> Node:
 
 # ================================================================== visibility / markers
 func npc_visible(id: String) -> bool:
-	if not Story2.npc_visible(id):
+	if not Story2.npc_visible(id) or not Story3.npc_visible(id):
 		return false
 	match id:
 		"pip", "taffy", "choco", "fizz":
@@ -114,6 +114,7 @@ func pickups_visible() -> Array:
 	out.append_array(X.pickups_visible())
 	out.append_array(Rg.pickups_visible())
 	out.append_array(Story2.pickups_visible())
+	out.append_array(Zn.jungle_spots())
 	if not G.flag("wallet_taken") and not G.is_night() and G.area == "out":
 		out.append(WALLET_TILE)
 	return out
@@ -129,6 +130,8 @@ func pickup_tex(tp: Vector2i) -> String:
 		return xt
 	if tp == WALLET_TILE:
 		return "wallet"
+	if tp in Zn.jungle_spots():
+		return "jungle_gem"
 	if tp == L.LUNCHBOX_SPOT:
 		return "lunchbox"
 	return "golden"
@@ -136,6 +139,8 @@ func pickup_tex(tp: Vector2i) -> String:
 
 func pickup(tp: Vector2i) -> void:
 	if await Story2.pickup(tp):
+		return
+	if await Zn.take_jungle_gem(tp):
 		return
 	if await Rg.pickup(tp):
 		return
@@ -696,6 +701,32 @@ func t_toffee() -> void:
 	await say("Mr. Toffee", "Come back anytime!", "toffee")
 
 
+## v1.2: Gina gives the hero a free car once the Candy Rumble is over.
+func victory_gift() -> void:
+	if not G.flag("boss_done") or G.flag("victory_gift") or "victory" in G.cars_owned():
+		return
+	G.set_flag("victory_gift")
+	await say("Gina Gears", "HEY! It's the kid who ended the Candy Rumble! The whole garage has been waiting for you!", "gina")
+	await say("Gina Gears", "I built this for the hero of Sprinkleton. The VICTORY ROADSTER. Solid gold paint, a real engine, leather seats. It's yours. FREE!", "gina")
+	var owned := G.cars_owned()
+	if owned.is_empty():
+		owned = ["kart"] if G.car["owned"] else []
+	owned.append("victory")
+	G.xset("cars", owned)
+	Sfx.play("level")
+	G.add_jolly(20)
+	await G.ui.show_banner("FREE CAR!", "The Victory Roadster is yours! (Swap cars at Gina's Dream Machines.)", Color("ffe066"), 3.5)
+	if not G.car["owned"]:
+		G.car["owned"] = true
+		G.car["model"] = "victory"
+		G.car["hp"] = G.car_max_hp()
+		G.car["fuel"] = float(G.car_tank())
+		var d: Vector2i = W().building_door("garage")
+		W().place_car(Vector2i(d.x + 2, d.y + 1))
+		await say("Gina Gears", "You didn't even have a car? Well, now you do! She's parked right outside.", "gina")
+	X.check_stickers()
+
+
 func car_dealer() -> void:
 	if not G.flag("dealer_met"):
 		G.set_flag("dealer_met")
@@ -733,7 +764,10 @@ func car_dealer() -> void:
 			continue
 		if not (model in owned):
 			if cmd.has("need") and not G.flag(str(cmd["need"])):
-				await say("Gina Gears", "The Sugar Saucer? It only flies once the Candy Rumble is over. Too many candy canes in the sky right now!", "gina")
+				if model == "victory":
+					await say("Gina Gears", "The Victory Roadster? That one's not for sale. It's for whoever ends the Candy Rumble. ...Maybe that'll be you!", "gina")
+				else:
+					await say("Gina Gears", "The Sugar Saucer? It only flies once the Candy Rumble is over. Too many candy canes in the sky right now!", "gina")
 				continue
 			var cost := G.price(int(cmd["price"]))
 			var c: int = await ask("Gina Gears", "The %s for %s coins? %s" % [cmd["name"], G.fmt(cost), cmd["desc"]], ["Buy it!", "Not yet"], "gina")
@@ -785,6 +819,7 @@ func t_chip() -> void:
 
 # ------------------------------------------------------------------ Garage
 func t_gina() -> void:
+	await victory_gift()
 	if G.flag("need_gear") and not G.has_item("gear") and not G.flag("factory_fixed"):
 		await say("Gina Gears", "A Big Gear for the Candy Factory? Ha! I've got a whole pile. Here, take one. Tell Fudge he owes me a gumdrop.", "gina")
 		G.add_item("gear")
@@ -934,7 +969,7 @@ func try_enter(id: String) -> void:
 			if not X.rumble_museum_open():
 				await narrate("CANDY RUMBLE MUSEUM - COMING SOON! 'This museum opens when the Candy Rumble is finally over.'")
 				return
-		"cottage", "mansion", "bungalow", "townhouse", "loft", "castle":
+		"cottage", "mansion", "bungalow", "townhouse", "loft", "castle", "villa", "estate", "gingerbread", "snowglobe", "houseboat":
 			if not L.owns(id):
 				await narrate("The %s, with a FOR SALE sign. 'See Doughnut Homes!' (Mr. Toffee, west side of town)" % L.HOMES[id]["name"])
 				return
@@ -944,7 +979,10 @@ func try_enter(id: String) -> void:
 	W().enter_building(id)
 	await get_tree().process_frame
 	match id:
-		"cottage", "mansion", "bungalow", "townhouse", "loft", "castle":
+		"cottage", "mansion", "bungalow", "townhouse", "loft", "castle", "villa", "estate", "gingerbread", "snowglobe", "houseboat":
+			if Hm.has_butler(id) and not G.flag("butler_tip"):
+				G.set_flag("butler_tip")
+				await narrate("Your house is HUGE now, with a butler! Talk to your butler for snacks, your car, and limo rides anywhere in town.")
 			if not G.flag("home_tip"):
 				G.set_flag("home_tip")
 				await narrate("Home sweet home! Nobody can break in here. Not even the Rumble. Use the bed to sleep and save.")
@@ -1446,6 +1484,9 @@ func on_morning(slept: bool) -> void:
 	var s2_news := Story2.on_morning()
 	if s2_news != "":
 		morning_notes.append(s2_news)
+	var s3_news := Story3.on_morning()
+	if s3_news != "":
+		morning_notes.append(s3_news)
 	G.shifts_today = 0
 	W().rumblers.clear()
 	if G.task.get("kind", "") in ["mail", "food", "taxi"]:

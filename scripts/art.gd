@@ -595,6 +595,14 @@ const PERSON_LOOKS := {
 	"marshal": {"s": "f5c08f", "h": "1d1424", "c": "fffaf0", "p": "1d1424"},
 	"gardener": {"s": "e0a878", "h": "e8e8f0", "c": "8ef04a", "p": "7a5a3a"},
 	"lifeguard": {"s": "c88a5c", "h": "ffd030", "c": "e8364f", "p": "e8364f"},
+	"nova": {"s": "ffe0d0", "h": "e8ecff", "c": "ffd030", "p": "6a4ab8"},
+	"astro": {"s": "f5c08f", "h": "3a3a48", "c": "f4f4ff", "p": "c8c8d8"},
+	"butler": {"s": "f0c8a0", "h": "d8d8e0", "c": "1d1424", "p": "2a2a34"},
+	"explorer": {"s": "e0a878", "h": "e8d8a0", "c": "c8b080", "p": "8a6a3a"},
+	"surfer": {"s": "c88a5c", "h": "ffd030", "c": "4dd9c0", "p": "ff8f6a"},
+	"mer": {"s": "ffd2c0", "h": "ff8fb0", "c": "4dd9c0", "p": "2aa89a"},
+	"mer_queen": {"s": "ffd2c0", "h": "ffd030", "c": "b38aff", "p": "2aa89a"},
+	"lulu": {"s": "d8c8ff", "h": "ff9ad0", "c": "7fd8ff", "p": "4a4a6a"},
 	"freezy": {"s": "ffd2a6", "h": "fffaf0", "c": "7fd8ff", "p": "fffaf0"},
 	"miner": {"s": "e0a878", "h": "ffd030", "c": "8a5a3a", "p": "4a4a5a"},
 	"ranger": {"s": "c88a5c", "h": "7a4a2a", "c": "4a8a4a", "p": "8a6a3a"},
@@ -629,6 +637,7 @@ func _ready() -> void:
 	_build_font()
 	_build_sprites()
 	_build_tiles()
+	_build_v12()
 
 
 # ------------------------------------------------------------------ builders
@@ -1569,3 +1578,412 @@ func _make_painting(i: int) -> ImageTexture:
 						c = Color("e8364f")
 			cv.call(x, y, c)
 	return ImageTexture.create_from_image(img)
+
+
+# ================================================================== v1.2 art
+## Everything new in v1.2: tiles for the new land / reef / space / jungle / big houses, people, enemies,
+## spaceships, items, and real cars.
+func _build_v12() -> void:
+	rng.seed = 1212
+	var T := func(name: String, img: Image) -> void:
+		tiles[name] = _t(img)
+	# ---- ground
+	var sg := _img()
+	_noise(sg, Color("8a7ad8"), [Color("7a6ac8"), Color("9a8ae8"), Color("8070d0")], 0.22)
+	sg.set_pixel(4, 5, Color("fff8c0")); sg.set_pixel(11, 11, Color("fff8c0"))
+	T.call("stargrass", sg)
+	var jg := _img()
+	_noise(jg, Color("2f7a3a"), [Color("286e32"), Color("368a42"), Color("245f2e")], 0.25)
+	T.call("jungle", jg)
+	var vt := jg.duplicate()
+	for y in range(1, 15):
+		for x in range(1, 15):
+			var d := Vector2((x - 7.5) / 7.0, (y - 6.5) / 6.0).length()
+			if d < 1.0:
+				vt.set_pixel(x, y, Color("1a4a22") if d > 0.8 else (Color("2a6a2a") if rng.randf() < 0.6 else Color("3a8a3a")))
+	_rect(vt, 7, 11, 2, 5, Color("5a3a1a"))
+	for i in 4:
+		_rect(vt, 3 + i * 3, 9 + i % 2, 1, 5, Color("4aa84a"))   # vines
+	T.call("vine_tree", vt)
+	var palm := _img()
+	_rect(palm, 7, 5, 2, 11, Color("a8743a"))
+	for y2 in range(5, 16, 2):
+		palm.set_pixel(7, y2, Color("8a5a2a"))
+	for leaf in [[1, 3, 7, 2], [8, 2, 7, 2], [3, 1, 4, 2], [9, 4, 6, 2], [0, 5, 4, 2]]:
+		_rect(palm, leaf[0], leaf[1], leaf[2], leaf[3], Color("3aa84a"))
+	_rect(palm, 6, 4, 4, 2, Color("8a5a2a"))
+	T.call("palm", palm)
+	var bw := _img()
+	_noise(bw, Color("c8884a"), [Color("b8783a"), Color("d8985a")], 0.2)
+	for y3 in [3, 7, 11, 15]:
+		_rect(bw, 0, y3, 16, 1, Color("8a5a2a"))
+	T.call("boardwalk", bw)
+	var pad := _img()
+	_noise(pad, Color("b8b8c8"), [Color("a8a8b8"), Color("c8c8d8")], 0.15)
+	for i in 4:
+		_rect(pad, i * 4, 0, 2, 2, Color("ffd030"))
+		_rect(pad, i * 4 + 2, 14, 2, 2, Color("1d1424"))
+	_rect(pad, 0, 7, 16, 1, Color("8a8a9a"))
+	_rect(pad, 7, 0, 1, 16, Color("8a8a9a"))
+	T.call("pad", pad)
+	var md := _img()
+	_noise(md, Color("d8d8e8"), [Color("c8c8d8"), Color("e8e8f4"), Color("bcbccc")], 0.25)
+	T.call("moondust", md)
+	var cr := _img()
+	for y in 16:
+		for x in 16:
+			var d2 := Vector2((x - 7.5) / 7.0, (y - 8.0) / 6.0).length()
+			if d2 < 1.0:
+				cr.set_pixel(x, y, Color(0.35, 0.35, 0.45, 0.55 if d2 > 0.7 else 0.35))
+	T.call("crater", cr)
+	var jf := _img()
+	_noise(jf, Color("ff9ad0"), [Color("ffa8d8"), Color("f48ac4")], 0.25)
+	for sx in [[3, 4, "8fd8ff"], [11, 9, "ffe066"], [6, 13, "b38aff"]]:
+		_rect(jf, sx[0], sx[1], 2, 2, Color(sx[2]))
+	T.call("jawfloor", jf)
+	# ---- under the sea
+	var sb := _img()
+	_noise(sb, Color("d8c890"), [Color("c8b880"), Color("e8d8a0"), Color("b8c8a0")], 0.25)
+	T.call("seabed", sb)
+	var co := _img()
+	for b in [[4, 4, 2, 11, "ff5fa2"], [8, 2, 2, 13, "ff8fb0"], [11, 6, 2, 9, "ff5fa2"], [2, 7, 3, 2, "ff8fb0"], [10, 4, 4, 2, "ff8fb0"]]:
+		_rect(co, b[0], b[1], b[2], b[3], Color(b[4]))
+	co.set_pixel(8, 2, Color("ffffff")); co.set_pixel(4, 4, Color("ffe0f0"))
+	T.call("coral", co)
+	var kp := _img()
+	for kx in [3, 7, 11]:
+		for y in range(1, 16):
+			kp.set_pixel(kx + int(sin(y * 0.6 + kx) * 1.5), y, Color("2a5a3a"))
+			kp.set_pixel(kx + 1 + int(sin(y * 0.6 + kx) * 1.5), y, Color("3a7a4a"))
+	T.call("kelp", kp)
+	var srk := sb.duplicate()
+	for y in range(2, 16):
+		for x in range(1, 15):
+			var d3 := Vector2((x - 7.5) / 7.0, (y - 9.0) / 6.5).length()
+			if d3 < 1.0:
+				srk.set_pixel(x, y, Color("4a5a6a") if d3 > 0.75 else (Color("6a7a8a") if rng.randf() < 0.7 else Color("5a6a7a")))
+	T.call("searock", srk)
+	var wr := _img()
+	_noise(wr, Color("5a3a24"), [Color("4a2e1c"), Color("6a4a2e")], 0.2)
+	for y4 in [4, 9, 14]:
+		_rect(wr, 0, y4, 16, 1, Color("2e1c10"))
+	wr.set_pixel(3, 2, Color("8a8a7a")); wr.set_pixel(12, 7, Color("8a8a7a"))
+	T.call("wreck", wr)
+	var hatch := _img()
+	for y in 16:
+		for x in 16:
+			var d4 := Vector2(x - 7.5, y - 8.5).length()
+			if d4 < 7.0:
+				hatch.set_pixel(x, y, Color("1d1424") if d4 > 6.0 else (Color("ffd030") if d4 > 4.5 else Color("e8364f")))
+	_rect(hatch, 7, 3, 2, 11, Color("fffaf0"))
+	_rect(hatch, 3, 8, 10, 1, Color("fffaf0"))
+	T.call("hatch", hatch)
+	var chest := _img()
+	_rect(chest, 2, 6, 12, 8, Color("8a5a2a"))
+	_rect(chest, 2, 4, 12, 3, Color("a8743a"))
+	_rect(chest, 2, 9, 12, 1, Color("ffd030"))
+	_rect(chest, 7, 8, 2, 3, Color("ffd030"))
+	for e in [[1, 4, 1, 10], [14, 4, 1, 10], [2, 3, 12, 1], [2, 14, 12, 1]]:
+		_rect(chest, e[0], e[1], e[2], e[3], Color("1d1424"))
+	T.call("chest", chest)
+	# ---- space
+	var sp := _img()
+	sp.fill(Color("07041a"))
+	sp.set_pixel(11, 4, Color(1, 1, 1, 0.35))
+	T.call("space", sp)
+	T.call("planet", sp.duplicate())
+	var mr := _img()
+	for y in range(3, 15):
+		for x in range(1, 15):
+			var d5 := Vector2((x - 7.5) / 7.0, (y - 9.0) / 6.0).length()
+			if d5 < 1.0:
+				mr.set_pixel(x, y, Color("6a6a7a") if d5 > 0.75 else (Color("9a9aaa") if rng.randf() < 0.65 else Color("8a8a9a")))
+	T.call("moonrock", mr)
+	var dome := _img()
+	_noise(dome, Color("e8f0ff"), [Color("d8e4f8"), Color("f4f8ff")], 0.2)
+	_rect(dome, 0, 0, 16, 1, Color("a8b8d8"))
+	_rect(dome, 0, 8, 16, 1, Color("a8b8d8"))
+	_rect(dome, 5, 3, 6, 3, Color("7fd8ff"))
+	T.call("dome", dome)
+	var ore := _img()
+	for c in [[5, 3, 3, 10, "b38aff"], [8, 1, 3, 12, "ff5fa2"], [11, 5, 2, 8, "7fd8ff"], [3, 7, 2, 6, "ffe066"]]:
+		_rect(ore, c[0], c[1], c[2], c[3], Color(c[4]))
+		ore.set_pixel(c[0], c[1], Color("ffffff"))
+	_rect(ore, 2, 13, 12, 2, Color("6a6a7a"))
+	T.call("crystal_ore", ore)
+	var st := _img()
+	_rect(st, 7, 9, 2, 6, Color("6a4ab8"))
+	for c2 in [[4, 2, 8, 8, "b38aff"], [5, 1, 6, 1, "d8c8ff"], [3, 4, 1, 4, "8a6ad8"], [12, 4, 1, 4, "8a6ad8"]]:
+		_rect(st, c2[0], c2[1], c2[2], c2[3], Color(c2[4]))
+	st.set_pixel(6, 3, Color("ffffff")); st.set_pixel(9, 6, Color("fff8c0"))
+	_rect(st, 5, 15, 6, 1, Color(0, 0, 0, 0.2))
+	T.call("startree", st)
+	tex["pod"] = make_tex(["....kkkkkk....", "..kkwwwwwwkk..", ".kwwccccwwwwk.", "kwwcwcccwwwwwk", "kwwccccwwwwwwk", "kwwwwwwwwwwwyk",
+		"kddwwwwwwwwddk", ".kkddddddddkk.", "...kkkkkkkk..."], {"w": "e8ecff", "c": "7fd8ff", "y": "ffe066"})
+	# ---- jungle temple
+	var ru := _img()
+	_noise(ru, Color("8a8a6a"), [Color("7a7a5a"), Color("9a9a7a"), Color("6a7a5a")], 0.3)
+	_rect(ru, 0, 7, 16, 1, Color("5a5a42"))
+	_rect(ru, 7, 0, 1, 7, Color("5a5a42"))
+	_rect(ru, 3, 8, 1, 8, Color("5a5a42"))
+	ru.set_pixel(10, 3, Color("4aa84a")); ru.set_pixel(11, 3, Color("4aa84a")); ru.set_pixel(11, 4, Color("4aa84a"))
+	T.call("ruin", ru)
+	var rf := _img()
+	_noise(rf, Color("b0a888"), [Color("a09878"), Color("c0b898")], 0.25)
+	_rect(rf, 0, 0, 16, 1, Color("8a8268"))
+	_rect(rf, 0, 0, 1, 16, Color("8a8268"))
+	T.call("ruin_floor", rf)
+	var lv := _img()
+	_rect(lv, 4, 11, 8, 4, Color("6a6a5a"))
+	_rect(lv, 7, 3, 2, 9, Color("8a5a2a"))
+	_rect(lv, 6, 1, 4, 3, Color("e8364f"))
+	T.call("lever", lv)
+	# ---- big-house furniture
+	var sofa := _img()
+	_rect(sofa, 1, 5, 14, 5, Color("e8364f"))
+	_rect(sofa, 1, 9, 14, 4, Color("c82a40"))
+	_rect(sofa, 0, 7, 2, 7, Color("a82034"))
+	_rect(sofa, 14, 7, 2, 7, Color("a82034"))
+	_rect(sofa, 4, 8, 3, 2, Color("ff8fa8")); _rect(sofa, 9, 8, 3, 2, Color("ff8fa8"))
+	_rect(sofa, 1, 13, 1, 2, Color("5a3420")); _rect(sofa, 14, 13, 1, 2, Color("5a3420"))
+	T.call("sofa", sofa)
+	var bath := _img()
+	_rect(bath, 0, 6, 16, 8, Color("fffaf0"))
+	_rect(bath, 1, 7, 14, 3, Color("7fd8ff"))
+	for bb in [[3, 5], [7, 4], [11, 5], [5, 6], [9, 6]]:
+		_rect(bath, bb[0], bb[1], 2, 2, Color("ffffff"))
+	_rect(bath, 0, 13, 16, 1, Color("c8c8d8"))
+	_rect(bath, 1, 14, 2, 2, Color("ffd030")); _rect(bath, 13, 14, 2, 2, Color("ffd030"))
+	T.call("bath", bath)
+	var pi := _img()
+	_rect(pi, 0, 3, 16, 9, Color("1d1424"))
+	_rect(pi, 1, 8, 14, 3, Color("fffaf0"))
+	for kx2 in range(2, 15, 2):
+		_rect(pi, kx2, 8, 1, 2, Color("1d1424"))
+	_rect(pi, 1, 12, 2, 4, Color("1d1424")); _rect(pi, 13, 12, 2, 4, Color("1d1424"))
+	pi.set_pixel(5, 5, Color("ffd030"))
+	T.call("piano", pi)
+	var fp := _img()
+	_rect(fp, 0, 2, 16, 14, Color("a84a3a"))
+	for y5 in range(2, 16, 3):
+		_rect(fp, 0, y5, 16, 1, Color("8a3a2a"))
+	_rect(fp, 3, 6, 10, 10, Color("1d1424"))
+	_rect(fp, 5, 11, 6, 5, Color("ff8f30"))
+	_rect(fp, 6, 9, 4, 4, Color("ffd030"))
+	_rect(fp, 7, 8, 2, 2, Color("fff8c0"))
+	_rect(fp, 0, 0, 16, 2, Color("c8b8a8"))
+	T.call("fireplace", fp)
+	var pool := _img()
+	_noise(pool, Color("4ac8f0"), [Color("5ad8ff"), Color("3ab8e0")], 0.25)
+	_rect(pool, 2, 4, 5, 1, Color(1, 1, 1, 0.7)); _rect(pool, 9, 11, 4, 1, Color(1, 1, 1, 0.7))
+	T.call("pool", pool)
+	var toilet := _img()
+	_rect(toilet, 4, 2, 8, 5, Color("fffaf0"))
+	_rect(toilet, 3, 8, 10, 4, Color("fffaf0"))
+	_rect(toilet, 5, 9, 6, 2, Color("7fd8ff"))
+	_rect(toilet, 6, 12, 4, 4, Color("e8e8f0"))
+	_rect(toilet, 10, 3, 2, 1, Color("c8c8d8"))
+	T.call("toilet", toilet)
+	# ---- items
+	tex["pearl"] = make_tex(["........", "..kkkk..", ".kwwwwk.", "kwwcwwwk", "kwwwwwwk", ".kwwwwk.", "..kkkk..", "........"], {"w": "fff0fa", "c": "ffffff"})
+	tex["moonrock_item"] = make_tex(["........", "..kkkk..", ".kmmmmk.", "kmmwmmmk", "kmmmmcmk", ".kmmmmk.", "..kkkk..", "........"], {"m": "c8c8e0", "c": "b38aff"})
+	tex["jungle_gem"] = make_tex(["........", "...kk...", "..kggk..", ".kgwggk.", "kgggggGk", ".kgggGk.", "..kGGk..", "...kk..."], {"g": "4ae890", "G": "2a9a5a"})
+	# ---- creatures + enemies
+	var half := func(rows: Array) -> Array:
+		return mirror(rows)
+	tex["seajelly"] = make_tex(half.call(JELLY), {"g": "7fd8ff"})
+	tex["eel"] = make_tex(half.call(LICORICE), {"g": "3a8a5a", "G": "1a5a3a"})
+	tex["pirate"] = make_tex(half.call(GUMMY), {"g": "8a3ad8", "G": "5a1a9a"})
+	tex["rockbit"] = make_tex(half.call(DONUT), {"g": "bfe8ff", "G": "8fb8d8"})
+	tex["monkey"] = make_tex(half.call(KITTEN), {"g": "a0602a"})
+	tex["alien"] = make_tex(half.call(GUMMY), {"g": "8ef04a", "G": "4a8a2a"})
+	tex["kraken"] = make_tex(KRAKEN, {"g": "ff8fb0", "G": "d8608a"})
+	tex["golem"] = make_tex(GOLEM, {"g": "6ac86a", "G": "3a8a4a", "y": "ffe066"})
+	tex["cavity"] = make_tex(CAVITY, {"H": "1d1424", "m": "8a5030", "y": "ffd030", "r": "e8364f"})
+	# ---- spaceships (side view, facing right)
+	tex["ship_skipper"] = _make_ship(false)
+	tex["ship_gumball"] = _make_ship(true)
+	# ---- real cars!
+	tex["car_sedan"] = _make_car({"len": 24, "col": "4a8aff", "cab": [7, 17], "roof": 3})
+	tex["car_sports"] = _make_car({"len": 24, "col": "ffd030", "cab": [8, 15], "roof": 5, "low": true, "stripe": "e8364f"})
+	tex["car_victory"] = _make_car({"len": 24, "col": "ffc020", "cab": [9, 14], "roof": 5, "convertible": true, "stripe": "fffaf0"})
+	tex["car_jeep"] = _make_car({"len": 22, "col": "ff9a2a", "cab": [6, 15], "roof": 2, "spare": true})
+	tex["car_racer"] = _make_car({"len": 24, "col": "d8283c", "cab": [10, 15], "roof": 6, "low": true, "convertible": true, "stripe": "fffaf0"})
+	tex["car_truck"] = _make_car({"len": 26, "col": "ff9ad0", "cab": [15, 22], "roof": 2, "pickup": true})
+	tex["car_limo"] = _make_car({"len": 30, "col": "fff0fa", "cab": [6, 24], "roof": 3, "dark": "d8a8c8"})
+
+
+## A side-view car, generated from a little recipe (so they look like REAL cars).
+func _make_car(cfg: Dictionary) -> ImageTexture:
+	var L: int = cfg["len"]
+	var W := L + 2
+	var H := 16
+	var img := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var col := Color(cfg["col"])
+	var dark := Color(cfg["dark"]) if cfg.has("dark") else col.darkened(0.3)
+	var low: bool = cfg.get("low", false)
+	var body_y := 8 if not low else 9
+	var body_h := 4 if not low else 3
+	# body
+	_rect(img, 1, body_y, L, body_h, col)
+	_rect(img, 1, body_y + body_h - 1, L, 1, dark)
+	img.set_pixel(1, body_y, Color(0, 0, 0, 0))
+	img.set_pixel(L, body_y, Color(0, 0, 0, 0))
+	if cfg.has("stripe"):
+		_rect(img, 1, body_y + 1, L, 1, Color(cfg["stripe"]))
+	# cabin / roof
+	var cab: Array = cfg["cab"]
+	var roof: int = cfg["roof"]
+	var glass := Color("9ad8ff")
+	if cfg.get("convertible", false):
+		# windscreen + the driver's head poking out
+		for y in range(body_y - 3, body_y):
+			img.set_pixel(int(cab[1]) - (body_y - y) + 1, y, glass)
+		_rect(img, int(cab[0]) + 1, body_y - 3, 3, 3, Color("ffd2a6"))
+		_rect(img, int(cab[0]) + 1, body_y - 4, 3, 1, Color("5a3420"))
+		img.set_pixel(int(cab[0]) + 3, body_y - 2, Color("1d1424"))
+	else:
+		for y in range(roof, body_y):
+			var inset := maxi(0, 2 - (y - roof))
+			var x0: int = int(cab[0]) + inset
+			var x1: int = int(cab[1]) - inset
+			_rect(img, x0, y, x1 - x0 + 1, 1, col)
+			if y > roof:
+				_rect(img, x0 + 1, y, x1 - x0 - 1, 1, glass)
+		var mid: int = int((int(cab[0]) + int(cab[1])) / 2)
+		_rect(img, mid, roof + 1, 1, body_y - roof - 1, col)
+		# a driver in the front window
+		var hx: int = int(cab[1]) - 4
+		_rect(img, hx, body_y - 3, 2, 2, Color("ffd2a6"))
+		_rect(img, hx, body_y - 4, 2, 1, Color("5a3420"))
+	if cfg.get("pickup", false):
+		_rect(img, 2, body_y - 2, int(cab[0]) - 3, 2, dark)
+		_rect(img, 3, body_y - 1, int(cab[0]) - 5, 1, Color(0, 0, 0, 0))
+	if cfg.get("spare", false):
+		_rect(img, 0, body_y, 2, 3, Color("2a2a34"))
+	# lights
+	_rect(img, L - 1, body_y + 1, 2, 1, Color("fff8a0"))
+	_rect(img, 1, body_y + 1, 1, 1, Color("ff4a5a"))
+	# door line + handle
+	var dl: int = int((int(cab[0]) + int(cab[1])) / 2)
+	_rect(img, dl, body_y + 1, 1, body_h - 1, dark)
+	img.set_pixel(dl + 2, body_y + 1, Color("fffaf0"))
+	# wheels
+	for wx in [5, L - 4]:
+		for y in range(body_y + body_h - 2, body_y + body_h + 3):
+			for x in range(wx - 3, wx + 4):
+				var d := Vector2(x - wx, y - (body_y + body_h)).length()
+				if d < 3.2:
+					img.set_pixel(x, y, Color("c8c8d8") if d < 1.3 else Color("2a2a34"))
+	_outline(img)
+	return ImageTexture.create_from_image(img)
+
+
+## Spaceships: a red-and-white rocket, or a giant gumball machine with rockets.
+func _make_ship(gumball: bool) -> ImageTexture:
+	var img := Image.create_empty(26, 18, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	if gumball:
+		for y in 18:
+			for x in 26:
+				var d := Vector2((x - 13.0) / 9.0, (y - 7.0) / 7.0).length()
+				if d < 1.0:
+					img.set_pixel(x, y, Color(0.85, 0.95, 1.0, 1.0) if d > 0.85 else Color("e8f4ff"))
+		for g in [[9, 5, "ff5fa2"], [13, 4, "ffe066"], [17, 6, "8ef04a"], [11, 8, "4aa8ff"], [15, 9, "ff8f30"], [8, 9, "b38aff"], [18, 9, "ff5fa2"]]:
+			_rect(img, g[0], g[1], 2, 2, Color(g[2]))
+		_rect(img, 7, 13, 12, 3, Color("e8364f"))
+		_rect(img, 2, 12, 5, 3, Color("c8c8d8"))
+		_rect(img, 19, 12, 5, 3, Color("c8c8d8"))
+		img.set_pixel(12, 14, Color("ffd030")); img.set_pixel(13, 14, Color("ffd030"))
+	else:
+		# body
+		_rect(img, 4, 6, 16, 6, Color("fffaf0"))
+		_rect(img, 4, 10, 16, 2, Color("d8d8e8"))
+		for y in range(6, 12):
+			var nose := 20 + mini(y - 6, 11 - y)
+			_rect(img, 20, y, nose - 19, 1, Color("e8364f"))
+		_rect(img, 4, 8, 16, 1, Color("e8364f"))
+		# window
+		_rect(img, 13, 7, 3, 3, Color("7fd8ff"))
+		img.set_pixel(13, 7, Color("ffffff"))
+		# fins
+		for i in 4:
+			_rect(img, 2 + i, 3 + i, 3, 1, Color("e8364f"))
+			_rect(img, 2 + i, 14 - i, 3, 1, Color("e8364f"))
+		_rect(img, 1, 7, 3, 4, Color("8a8a9a"))
+	_outline(img)
+	return ImageTexture.create_from_image(img)
+
+
+func _outline(img: Image) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var edge := []
+	for y in h:
+		for x in w:
+			if img.get_pixel(x, y).a > 0.1:
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = Vector2i(x, y) + d
+				if n.x >= 0 and n.y >= 0 and n.x < w and n.y < h and img.get_pixel(n.x, n.y).a > 0.5:
+					edge.append(Vector2i(x, y))
+					break
+	for p in edge:
+		img.set_pixel(p.x, p.y, Color("1d1424"))
+
+
+const KRAKEN := [
+	"................",
+	".....kkkkkk.....",
+	"....kggggggk....",
+	"...kggggggggk...",
+	"..kggwkggwkggk..",
+	"..kggkkggkkggk..",
+	"..kggggggggggk..",
+	"..kgggGGGGgggk..",
+	"...kggggggggk...",
+	"..kgkgkggkgkgk..",
+	".kgk.kgkkgk.kgk.",
+	".kgk.kgkkgk.kgk.",
+	"kgk..kgk.kgk.kgk",
+	"kk...kk...kk..kk",
+	"................",
+	"................",
+]
+const GOLEM := [
+	"................",
+	"......kkkk......",
+	"....kkggggkk....",
+	"...kggggggggk...",
+	"..kggyykkyyggk..",
+	"..kggggggggggk..",
+	".kGgggGGGGgggGk.",
+	"kGGkggggggggkGGk",
+	"kGGkggggggggkGGk",
+	"kGk.kggggggk.kGk",
+	".k..kggkkggk..k.",
+	"....kGGk.kGGk...",
+	"...kGGGk.kGGGk..",
+	"...kkkkk.kkkkk..",
+	"................",
+	"................",
+]
+const CAVITY := [
+	"....kkkkkkkk....",
+	"...kHHHHHHHHk...",
+	"..kHHHwwwHHHHk..",
+	".kkkkkkkkkkkkkk.",
+	"...kwwwwwwwwk...",
+	"..kwwkwwwwkwwk..",
+	"..kwwwwwwwwwwk..",
+	"..kwwkkyykkwwk..",
+	"..kwwwwwwwwwwk..",
+	"..kwmwwwwwwmwk..",
+	"...kwwwwwwwwk.r.",
+	"...kwwkkkkwwkrr.",
+	"...kwk....kwk.r.",
+	"...kkk....kkk...",
+	"................",
+	"................",
+]

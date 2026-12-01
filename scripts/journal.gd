@@ -15,6 +15,9 @@ func goals() -> Array:
 	var st := Story2.objective()
 	if st != "":
 		out.append("NEW STORY: " + st)
+	var st3 := Story3.objective()
+	if st3 != "":
+		out.append("THE STAR KID: " + st3)
 	if not G.task.is_empty():
 		out.append("JOB IN PROGRESS: " + L.task_text())
 	var q: Array = X.todays_request()
@@ -33,6 +36,12 @@ func checklist() -> Array:
 	rows.append(["Homes", L.home_count(), L.HOMES.size()])
 	rows.append(["Cars", G.cars_owned().size(), G.CAR_ORDER.size()])
 	rows.append(["Boats", Lake.boats_owned().size(), Lake.BOAT_ORDER.size()])
+	rows.append(["Spaceships", Story3.ships_owned().size(), Story3.SHIP_ORDER.size()])
+	var zs := 0
+	for z in Zn.ZONES:
+		if G.flag("zone_" + z):
+			zs += 1
+	rows.append(["Wild places explored", zs, Zn.ZONES.size()])
 	rows.append(["House pets", D.house_pets().size(), D.PET_ORDER.size()])
 	var tried := 0
 	for j in J.JOB_LIST:

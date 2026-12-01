@@ -298,6 +298,8 @@ func _draw() -> void:
 		_draw_name()
 	if map_mode:
 		_draw_full_map()
+	if Opt.show_fps:
+		Art.draw_text(self, Vector2(6, 350), "%d FPS" % Engine.get_frames_per_second(), Color("8ef04a"), 1, true)
 	# toasts
 	var y := 58.0 if G.mode == "world" else 8.0
 	for tt in toasts:
@@ -491,10 +493,10 @@ const SHORT := {"hall": "Hall", "library": "Books", "boutique": "Weapons", "poli
 
 func _draw_minimap() -> void:
 	var w = G.world
-	if w == null or w.minimap_tex == null or G.area != "out":
+	if w == null or w.minimap_tex == null or G.area != "out" or Opt.minimap == 0:
 		return
 	var top := 46.0 if G.car["owned"] else 6.0
-	var box := Rect2(518, top, 116, 76)
+	var box := Rect2(518, top, 116, 76) if Opt.minimap == 1 else Rect2(462, top, 172, 112)
 	var tiles: Vector2 = MINI_TILES[mini_zoom]
 	var ptile: Vector2 = w.pos / 16.0
 	var src := Rect2(ptile - tiles / 2.0, tiles)

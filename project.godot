@@ -30,6 +30,9 @@ Rg="*res://scripts/regions.gd"
 Fun="*res://scripts/fun.gd"
 Look="*res://scripts/look.gd"
 Touch="*res://scripts/touch.gd"
+Hm="*res://scripts/homes.gd"
+Zn="*res://scripts/zones.gd"
+Story3="*res://scripts/story3.gd"
 
 [display]
 

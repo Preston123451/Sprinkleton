@@ -4,8 +4,10 @@ extends Node2D
 const TS := 16
 const ZOOM := 2.0
 const VIEW := Vector2(320, 180)
-const W := 260
-const H := 280
+const W := 360           # v1.2: the map grew east (Starfall Heights + Sugar Coast) and south (Gummy Jungle)
+const H := 340
+const OLD_W := 260       # the v1.0 map (everything before v1.2 lives inside this)
+const OLD_H := 280
 const CITY_EDGE := 96
 const FUEL_PER_TILE := 0.28
 
@@ -15,7 +17,11 @@ enum { GRASS, ROAD, SIDEWALK, WATER, TREE, BUSH, FLOWER, SAND, BRIDGE, BLDG, DOO
 	SODA_TABLE, FLOOR_TILE, FLOOR_METAL, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
 	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM,
 	TRAIL, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, STUMP, FURNI, COOLER,
-	SNOW, CROP, CACTUS, DUNE, CANE_TREE, ICE, SNOWROCK }
+	SNOW, CROP, CACTUS, DUNE, CANE_TREE, ICE, SNOWROCK,
+	# v1.2
+	SEABED, CORAL, KELP, SEAROCK, WRECK, HATCH, SPACE, MOONDUST, MOONROCK, CRATER, PAD, PLANET, CRYSTAL_ORE,
+	JUNGLE, VINE_TREE, RUIN, RUIN_FLOOR, PALM, LEVER, SOFA, BATH, PIANO, FIREPLACE, POOL, TOILET, CHEST, DOME,
+	STARGRASS, BOARDWALK, JAWFLOOR, STARTREE }
 
 const TILE_TEX := {
 	GRASS: "grass", ROAD: "road", SIDEWALK: "sidewalk", WATER: "water", TREE: "tree", BUSH: "bush",
@@ -31,11 +37,22 @@ const TILE_TEX := {
 	TRAIL: "trail", MUSHROOM: "mushroom", LOG: "log", CAMPFIRE: "campfire", BERRY: "berry", STAMP: "stamp",
 	TELESCOPE: "telescope", FALLS: "falls", STUMP: "stump", FURNI: "furni", COOLER: "cooler",
 	SNOW: "snow", CROP: "crop", CACTUS: "cactus", DUNE: "dune", CANE_TREE: "cane_tree", ICE: "ice", SNOWROCK: "snowrock",
+	SEABED: "seabed", CORAL: "coral", KELP: "kelp", SEAROCK: "searock", WRECK: "wreck", HATCH: "hatch", SPACE: "space",
+	MOONDUST: "moondust", MOONROCK: "moonrock", CRATER: "crater", PAD: "pad", PLANET: "planet", CRYSTAL_ORE: "crystal_ore",
+	JUNGLE: "jungle", VINE_TREE: "vine_tree", RUIN: "ruin", RUIN_FLOOR: "ruin_floor", PALM: "palm", LEVER: "lever",
+	SOFA: "sofa", BATH: "bath", PIANO: "piano", FIREPLACE: "fireplace", POOL: "pool", TOILET: "toilet", CHEST: "chest",
+	DOME: "dome", STARGRASS: "stargrass", BOARDWALK: "boardwalk", JAWFLOOR: "jawfloor", STARTREE: "startree",
 }
 const SOLID := [WATER, TREE, BUSH, BLDG, DOOR, FENCE, CANYON, GATE, WALL, COUNTER, ROCK, PUMP, BENCH, LAMP,
 	POT, BED, TABLE, SHELF, TURRET, BUS_SIGN, LOLLI_TREE, MINT_FENCE, CRYSTAL, TV, FRIDGE, ARCADE, TOOLS,
 	CANDY_SHELF, SODA_TABLE, WALL_DARK, SIGN, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX,
-	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, FURNI, COOLER, CACTUS, CANE_TREE, SNOWROCK]
+	PAINTING, PEDESTAL, PLAQUE, CASE, AQUARIUM, MUSHROOM, LOG, CAMPFIRE, BERRY, STAMP, TELESCOPE, FALLS, FURNI, COOLER, CACTUS, CANE_TREE, SNOWROCK,
+	CORAL, SEAROCK, WRECK, HATCH, MOONROCK, PLANET, CRYSTAL_ORE, VINE_TREE, RUIN, PALM, LEVER, SOFA, BATH, PIANO,
+	FIREPLACE, POOL, TOILET, CHEST, DOME, STARTREE]
+## Furniture-ish tiles drawn on top of the room's floor (they have see-through parts).
+const OVER_FLOOR := [COUNTER, BED, TABLE, TV, POT, FRIDGE, SODA_TABLE, TOOLS, ARCADE, SHELF, CANDY_SHELF, RUG, EXIT, BELL, BOARD,
+	DESK, CONVEYOR, STOVE, MAILBOX, PEDESTAL, PLAQUE, CASE, BENCH, FURNI, COOLER, SOFA, BATH, PIANO, FIREPLACE, TOILET, CHEST,
+	LEVER, HATCH, KELP, CORAL, CRYSTAL_ORE, PAD, CRATER, MOONROCK, SEAROCK]
 
 # Buildings: x,y = top-left tile, door at bottom-center.
 const BUILDINGS := [
@@ -279,6 +296,7 @@ var map := PackedByteArray()
 var variant := PackedByteArray()
 var door_at := {}         # Vector2i -> building id
 var bld_by_id := {}
+var interiors := {}       # v1.2: INTERIORS + the big new houses + zones (reef, space...), built at startup
 
 # current area
 var interior := {}        # active interior data (tiles etc.)
@@ -311,8 +329,11 @@ var pet_moving := false
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for b in BUILDINGS:
+	for b in BUILDINGS + Zn.BUILDINGS:
 		bld_by_id[b["id"]] = b
+	interiors = INTERIORS.duplicate(true)
+	Hm.add_interiors(self, interiors)
+	Zn.add_interiors(self, interiors)
 	_gen_map()
 
 
@@ -401,7 +422,7 @@ func _gen_map() -> void:
 			continue
 		setT(x, y, CRYSTAL if rng.randf() < 0.5 else ROCK)
 	# canyon + ramps
-	fill(150, 0, 6, H, CANYON)
+	fill(150, 0, 6, OLD_H, CANYON)
 	fill(147, 30, 3, 2, RAMP)
 	fill(156, 30, 3, 2, RAMP)
 	# plant yard fence + gate
@@ -409,7 +430,7 @@ func _gen_map() -> void:
 		setT(170, y, MINT_FENCE)
 	setT(170, 30, GATE)
 	setT(170, 31, GATE)
-	for x in range(170, W):
+	for x in range(170, OLD_W):
 		setT(x, 10, MINT_FENCE)
 		setT(x, 51, MINT_FENCE)
 	fill(171, 28, 23, 2, LOT)
@@ -443,8 +464,9 @@ func _gen_map() -> void:
 	J.gen_paths(self, rng)
 	Lake.gen(self, rng)
 	Rg.gen(self, rng)
+	Zn.gen_world(self, rng)    # v1.2: the new east + south of the map
 	# buildings
-	for b in BUILDINGS:
+	for b in BUILDINGS + Zn.BUILDINGS:
 		fill(b["x"], b["y"], b["w"], b["h"], BLDG)
 		var d := Vector2i(b["x"] + int(b["w"] / 2), b["y"] + b["h"] - 1)
 		setT(d.x, d.y, DOOR)
@@ -493,6 +515,8 @@ const MINI_COLORS := {
 	TELESCOPE: "3a3a48", FALLS: "c8f0ff", STUMP: "a07040",
 	SNOW: "f4f8ff", CROP: "e8c04a", CACTUS: "3a2a3a", DUNE: "9a6a3a", CANE_TREE: "e8364f", ICE: "bfe8ff", SNOWROCK: "a8b0c0",
 	DIRT: "c8a070", LOLLI_TREE: "ff5fa2", MINT_FENCE: "e8364f", CRYSTAL: "8fd8ff", TURRET: "ffffff",
+	STARGRASS: "8a7ad8", JUNGLE: "2f7a3a", VINE_TREE: "1f5a2a", PALM: "4aa84a", BOARDWALK: "c8884a", PAD: "c8c8d8",
+	CRATER: "6a6a7a", MOONDUST: "d8d8e8", HATCH: "ffd030", STARTREE: "b38aff",
 }
 
 
@@ -502,7 +526,7 @@ func _build_minimap() -> void:
 		for x in W:
 			var tt := T(x, y)
 			img.set_pixel(x, y, Color("#" + MINI_COLORS.get(tt, "5eb35e")))
-	for b in BUILDINGS:
+	for b in BUILDINGS + Zn.BUILDINGS:
 		for yy in range(b["y"], b["y"] + b["h"]):
 			for xx in range(b["x"], b["x"] + b["w"]):
 				img.set_pixel(xx, yy, Color("#" + b["roof"]))
@@ -581,7 +605,8 @@ func _gen_park(rng: RandomNumberGenerator) -> void:
 ## A little footpath from every door to the nearest road / sidewalk / path.
 func _gen_door_paths() -> void:
 	var goal := [ROAD, SIDEWALK, LOT, HIGHWAY, TRAIL]
-	var walk_through := [GRASS, FLOWER, TREE, BUSH, LOLLI_TREE, SAND, DIRT, ROCK, CRYSTAL, PATH, STUMP, BRIDGE]
+	var walk_through := [GRASS, FLOWER, TREE, BUSH, LOLLI_TREE, SAND, DIRT, ROCK, CRYSTAL, PATH, STUMP, BRIDGE,
+		STARGRASS, JUNGLE, VINE_TREE, PALM, SNOW, SNOWROCK, CANE_TREE, STARTREE]
 	for d in door_at:
 		var start: Vector2i = d + Vector2i(0, 1)
 		if T(start.x, start.y) in goal:
@@ -673,25 +698,29 @@ func is_solid(tx: int, ty: int) -> bool:
 
 
 func build_interior(id: String) -> void:
-	var d: Dictionary = INTERIORS[id]
+	var d: Dictionary = interiors[id]
 	var w: int = d["w"]
 	var h: int = d["h"]
 	var tiles := PackedByteArray()
-	tiles.resize(w * h)
-	for y in h:
-		for x in w:
-			var v: int = d["floor"]
-			if y <= 1 or x == 0 or x == w - 1 or y == h - 1:
-				v = d["wall"]
-			tiles[y * w + x] = v
-	tiles[(h - 1) * w + int(w / 2)] = EXIT
-	for o in d["obj"]:
+	if d.has("tiles"):
+		tiles = (d["tiles"] as PackedByteArray).duplicate()   # pre-built (big houses, zones)
+	else:
+		tiles.resize(w * h)
+		for y in h:
+			for x in w:
+				var v: int = d["floor"]
+				if y <= 1 or x == 0 or x == w - 1 or y == h - 1:
+					v = d["wall"]
+				tiles[y * w + x] = v
+		tiles[(h - 1) * w + int(w / 2)] = EXIT
+	for o in d.get("obj", []):
 		var ow: int = o[3] if o.size() > 3 else 1
 		var oh: int = o[4] if o.size() > 4 else 1
 		for yy in range(o[2], o[2] + oh):
 			for xx in range(o[1], o[1] + ow):
 				tiles[yy * w + xx] = o[0]
 	D.apply_to_interior(id, tiles, w, h)   # your furniture
+	Zn.patch_tiles(id, tiles, w, h)
 	interior = {"id": id, "w": w, "h": h, "tiles": tiles}
 
 
@@ -708,13 +737,14 @@ func set_area(area: String, tile: Vector2i, face: String = "down") -> void:
 		rumblers.clear()
 	refresh_npcs()
 	update_music()
+	Zn.on_set_area(area)
 
 
 func refresh_npcs() -> void:
 	npcs.clear()
 	if G.area == "out":
 		var night := G.is_night()
-		for n in OUT_NPCS:
+		for n in OUT_NPCS + Zn.OUT_NPCS:
 			if n[5] == "day" and night:
 				continue
 			if not S.npc_visible(n[0]):
@@ -722,7 +752,7 @@ func refresh_npcs() -> void:
 			npcs.append({"id": n[0], "pos": Vector2(n[1] * TS + 8, n[2] * TS + 12), "home": Vector2(n[1] * TS + 8, n[2] * TS + 12),
 				"look": n[3], "name": n[4], "dir": "down", "wander": n[0] in ["jogger", "kid1", "lady", "dude"], "wt": randf() * 2.0})
 	else:
-		var d: Dictionary = INTERIORS[G.area]
+		var d: Dictionary = interiors[G.area]
 		for n in d["npc"]:
 			if not S.npc_visible(n[0]):
 				continue
@@ -744,8 +774,8 @@ func exit_building(id: String) -> void:
 
 
 func enter_building(id: String) -> void:
-	var d: Dictionary = INTERIORS[id]
-	set_area(id, Vector2i(int(d["w"] / 2), d["h"] - 2), "up")
+	var d: Dictionary = interiors[id]
+	set_area(id, d.get("entry", Vector2i(int(d["w"] / 2), d["h"] - 2)), "up")
 	Sfx.play("door")
 
 
@@ -837,6 +867,8 @@ func _process(delta: float) -> void:
 	if G.area == "out":
 		_update_rumblers(delta)
 		_update_turrets(delta)
+	elif Zn.is_zone(G.area):
+		Zn.tick(delta)
 
 
 func run(fn: Callable) -> void:
@@ -868,7 +900,9 @@ func _move(delta: float) -> void:
 			dir = "up" if v.y < 0 else "down"
 		anim_t += delta
 	var speed := 72.0
-	if Lake.boating:
+	if Zn.is_zone(G.area):
+		speed = Zn.move_speed(G.held("cancel") != Opt.auto_run)
+	elif Lake.boating:
 		speed = Lake.boat_speed()
 	elif driving:
 		speed = G.car_speed()
@@ -883,7 +917,7 @@ func _move(delta: float) -> void:
 			fuel_warned = false
 		if v.x != 0:
 			G.car["flip"] = v.x < 0
-	elif G.held("cancel"):
+	elif G.held("cancel") != Opt.auto_run:
 		speed = 108.0
 	if Opt.super_speed:
 		speed *= 2.5
@@ -914,6 +948,8 @@ func _move(delta: float) -> void:
 		if tile_at(ft.x, ft.y) == EXIT:
 			if G.area == "hometown":
 				run(Lake.leave_hometown)
+			elif Zn.is_zone(G.area):
+				run(Zn.leave_zone)
 			else:
 				exit_building(G.area)
 
@@ -1089,6 +1125,15 @@ func _interact() -> void:
 	var tt := tile_at(ft.x, ft.y)
 	if Lake.boating:
 		run(Lake.boat_menu)
+		return
+	if Zn.is_zone(G.area) and Zn.pickup_at(ft):
+		run(Zn.pickup.bind(ft))
+		return
+	if Zn.handles_tile(tt):
+		run(Zn.interact_tile.bind(tt, ft))
+		return
+	if Hm.handles_tile(tt):
+		run(Hm.interact_tile.bind(tt, ft))
 		return
 	if driving:
 		if tt == PUMP:
@@ -1391,7 +1436,13 @@ func cam() -> Vector2:
 	if in_interior():
 		var w: float = interior["w"] * TS
 		var h: float = interior["h"] * TS
-		return Vector2((w - VIEW.x) / 2.0, (h - VIEW.y) / 2.0 + 4)
+		# small rooms sit in the middle of the screen; big ones (v1.2 houses, the reef, space) scroll
+		var ci := Vector2((w - VIEW.x) / 2.0, (h - VIEW.y) / 2.0 + 4)
+		if w > VIEW.x:
+			ci.x = clampf(pos.x - VIEW.x / 2.0, -8.0, w - VIEW.x + 8.0)
+		if h > VIEW.y + 8.0:
+			ci.y = clampf(pos.y - VIEW.y / 2.0, -8.0, h - VIEW.y + 8.0)
+		return ci.round()
 	var c := pos - VIEW / 2.0
 	c.x = clamp(c.x, 0, W * TS - VIEW.x)
 	c.y = clamp(c.y, 0, H * TS - VIEW.y)
@@ -1412,7 +1463,7 @@ func _draw() -> void:
 	var y1 := y0 + int(VIEW.y / TS) + 3
 	var sz := Vector2(TS, TS) * ZOOM
 	if in_interior():
-		draw_rect(Rect2(0, 0, 640, 360), Color("1a1020"))
+		draw_rect(Rect2(0, 0, 640, 360), Zn.back_color(G.area))
 	for ty in range(y0, y1):
 		for tx in range(x0, x1):
 			var tt := tile_at(tx, ty)
@@ -1426,8 +1477,11 @@ func _draw() -> void:
 				continue
 			var sp := to_screen(Vector2(tx * TS, ty * TS), c)
 			# under-layer for tiles that have transparent parts
-			if tt in [COUNTER, BED, TABLE, TV, POT, FRIDGE, SODA_TABLE, TOOLS, ARCADE, SHELF, CANDY_SHELF, RUG, EXIT, BELL, BOARD, DESK, CONVEYOR, STOVE, MAILBOX, PEDESTAL, PLAQUE, CASE, BENCH, FURNI, COOLER] and in_interior():
+			if tt in OVER_FLOOR and in_interior():
 				draw_texture_rect(Art.tile_tex(TILE_TEX[interior_floor()]), Rect2(sp, sz), false)
+			elif tt in [HATCH, CRATER, PALM, STARTREE] and not in_interior():
+				var und := "water" if tt == HATCH else ("moondust" if tt == CRATER else ("stargrass" if tt == STARTREE else ("jungle" if ty >= Zn.SOUTH2 - 2 else "grass")))
+				draw_texture_rect(Art.tile_tex(und, t, vi), Rect2(sp, sz), false)
 			elif tt in [LAMP, BENCH, BUS_SIGN] and not in_interior():
 				var under := "grass"
 				if tx >= 15 and tx <= 34 and ty >= 11 and ty <= 28:
@@ -1454,6 +1508,7 @@ func _draw() -> void:
 			ents.append(["car", G.car["y"], null])
 		for p in S.pickups_visible():
 			ents.append(["pick", p.y * TS + 12.0, p])
+		ents.append_array(Zn.out_ents())
 		var gm := E.biz_level("gumball")
 		for gi in mini(gm, GUMBALL_SPOTS.size()):
 			var gid: String = GUMBALL_SPOTS[gi]
@@ -1469,6 +1524,7 @@ func _draw() -> void:
 		ents.append(je)
 	if in_interior():
 		ents.append_array(D.world_pet_ents())
+		ents.append_array(Zn.world_ents())
 	if Net.active:
 		for rid in Net.remotes:
 			var rp: Dictionary = Net.remotes[rid]
@@ -1488,6 +1544,7 @@ func _draw() -> void:
 			"j": J.draw_ent(self, e[2], c)
 			"remote": _draw_remote(e[2], c)
 			"hpet": D.draw_pet(self, e[2], c)
+			"zn": Zn.draw_ent(self, e[2], c)
 			"pet": _draw_sprite("kitten", pet_flip, pet_pos, c, 1.0, Color.WHITE, absf(sin(t * 8.0)) * (1.5 if pet_moving else 0.0))
 	for s in shots:
 		var sp2 := to_screen(s["pos"], c)
@@ -1503,6 +1560,7 @@ func _draw() -> void:
 			draw_rect(Rect2(sx, sy, 2, 6), cols[i % cols.size()])
 	J.draw_overlay(self, c)
 	Story2.draw_overlay(self)
+	Zn.draw_overlay(self, c)
 	D.draw_cursor(self, c)
 	# night overlay
 	if G.is_night() and not in_interior():
@@ -1546,7 +1604,7 @@ func _draw_exhibit(tt: int, tp: Vector2i, sp: Vector2) -> void:
 
 
 func interior_floor() -> int:
-	return INTERIORS[G.area]["floor"]
+	return interiors[G.area]["floor"] if interiors.has(G.area) else FLOOR
 
 
 func _draw_lane(tx: int, ty: int, sp: Vector2) -> void:
@@ -1559,7 +1617,7 @@ func _draw_lane(tx: int, ty: int, sp: Vector2) -> void:
 
 func _draw_buildings(c: Vector2) -> void:
 	var view := Rect2(c - Vector2(TS * 2, TS * 2), VIEW + Vector2(TS * 4, TS * 4))
-	for b in BUILDINGS:
+	for b in BUILDINGS + Zn.BUILDINGS:
 		var r := Rect2(b["x"] * TS, b["y"] * TS, b["w"] * TS, b["h"] * TS)
 		if not r.intersects(view):
 			continue
@@ -1671,7 +1729,10 @@ func _draw_player(c: Vector2) -> void:
 	var mod := Color.WHITE
 	if hit_cooldown > 0 and int(hit_cooldown * 10) % 2 == 0:
 		mod = Color(1, 1, 1, 0.5)
-	_draw_sprite(sk[0], sk[1], pos, c, 2.0 if Opt.giant else 1.0, mod)
+	if Zn.draw_player(self, c, sk, mod):
+		return   # flying your spaceship
+	_draw_sprite(sk[0], sk[1], pos, c, 2.0 if Opt.giant else 1.0, mod, Zn.player_lift())
+	Zn.draw_helmet(self, c)
 	var hat := str(G.xget("hat", ""))
 	if hat != "" and Art.tex.has("hat_" + hat):
 		var ht: Texture2D = Art.tex["hat_" + hat]

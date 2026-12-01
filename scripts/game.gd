@@ -255,6 +255,8 @@ func clock_text() -> String:
 	var m := int(clock) % 1440
 	var h := int(m / 60)
 	var mm := m % 60
+	if Opt.clock24:
+		return "%02d:%02d" % [h, mm]
 	var ampm := "AM" if h < 12 else "PM"
 	var h12 := h % 12
 	if h12 == 0:
@@ -283,8 +285,15 @@ const CAR_MODELS := {
 		"desc": "Pure luxury. Fast, tough and VERY fancy."},
 	"saucer": {"name": "Sugar Saucer", "price": 60000, "spd": 1.5, "hp": 80, "tank": 120, "col": "a8b8c8",
 		"desc": "A hovering flying saucer! The fastest ride in town.", "need": "boss_done"},
+	# v1.2: real cars
+	"sedan": {"name": "Sugar Sedan", "price": 6000, "spd": 1.1, "hp": 45, "tank": 50, "col": "4a8aff",
+		"desc": "A real family car! Four doors, comfy seats, cup holders for your soda."},
+	"sports": {"name": "Sprinkle Sports Car", "price": 25000, "spd": 1.45, "hp": 20, "tank": 30, "col": "ffd030",
+		"desc": "A sleek sports car with racing stripes. VROOOOM!"},
+	"victory": {"name": "Victory Roadster", "price": 0, "spd": 1.35, "hp": 60, "tank": 70, "col": "ffd030",
+		"desc": "A golden convertible. Gina's FREE gift to the hero who ended the Candy Rumble!", "need": "boss_done"},
 }
-const CAR_ORDER := ["kart", "jeep", "racer", "truck", "limo", "saucer"]
+const CAR_ORDER := ["kart", "jeep", "sedan", "racer", "truck", "limo", "sports", "victory", "saucer"]
 
 
 func car_model() -> String:

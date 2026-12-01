@@ -162,7 +162,13 @@ func boat_can_enter(tt: int) -> bool:
 
 func boat_menu() -> void:
 	var m: Dictionary = BOATS[boat_model()]
-	var c: int = await ask("", "Your %s. What now?" % m["name"], ["Fish here", "Sleep in the cabin", "Sell fish (cooler)", "Stay aboard"])
+	var opts := ["Fish here", "Sleep in the cabin", "Sell fish (cooler)", "Stay aboard"]
+	if boat_model() == "sub":
+		opts.insert(3, "DIVE! (the Sugar Deep)")
+	var c: int = await ask("", "Your %s. What now?" % m["name"], opts)
+	if boat_model() == "sub" and c == 3:
+		await Zn.dive_sub()
+		return
 	match c:
 		0:
 			await fish_lake()

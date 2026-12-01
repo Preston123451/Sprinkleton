@@ -22,8 +22,12 @@ const HOMES := {
 		"desc": "A real gingerbread house in Gingerbread Village! Smells amazing. Do NOT eat the walls."},
 	"snowglobe": {"name": "Snow Globe Cabin", "price": 9000, "rent": 320, "spot": Vector2i(3, 4), "tier": 8,
 		"desc": "A cozy cabin high in Peppermint Peaks. It snows inside a little. Magic!"},
+	"villa": {"name": "Coral Villa", "price": 40000, "rent": 900, "spot": Vector2i(3, 4), "tier": 9,
+		"desc": "A beach villa on the Sugar Coast with its OWN POOL and an aquarium room. Ocean views!"},
+	"estate": {"name": "Starlight Estate", "price": 150000, "rent": 3000, "spot": Vector2i(3, 4), "tier": 10,
+		"desc": "The biggest house in Sprinkleton: 10 rooms, a pool, a theater, an observatory, a music room and a butler."},
 }
-const HOME_ORDER := ["cottage", "bungalow", "townhouse", "mansion", "loft", "houseboat", "castle", "gingerbread", "snowglobe"]
+const HOME_ORDER := ["cottage", "bungalow", "townhouse", "mansion", "loft", "houseboat", "castle", "gingerbread", "snowglobe", "villa", "estate"]
 const SHOP_COST := [0, 1500, 800, 1600, 3000]
 const SHOP_INCOME := [0, 60, 110, 180, 280]
 const SPRINKLE_SPOTS := [Vector2i(18, 14), Vector2i(30, 76), Vector2i(57, 82)]
@@ -73,6 +77,8 @@ func home_count() -> int:
 
 
 func home_spot(id: String) -> Vector2i:
+	if Hm.spots.has(id):
+		return Hm.spot(id)   # v1.2: the big houses
 	return HOMES[id]["spot"] if HOMES.has(id) else Vector2i(3, 4)
 
 

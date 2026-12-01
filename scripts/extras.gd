@@ -88,6 +88,18 @@ const STICKERS := [
 	["bunny", "Bunny Buddy", "Pet 10 woodland critters."],
 	["jack", "Jack of All Trades", "Work 10 different jobs."],
 	["workhorse", "Hard Worker", "Reach rank 3 in any 3 jobs."],
+	# v1.2
+	["deep_diver", "Deep Diver", "Dive into the Sugar Deep."],
+	["mer_friend", "Friend of Merville", "Give Queen Coralia five pearls."],
+	["star_kid", "Star Kid", "Fix Nova's star pod."],
+	["licensed", "Licensed Pilot", "Earn your Space License."],
+	["astronaut", "Astronaut", "Fly to space!"],
+	["moonwalker", "Moonwalker", "Land on the Candy Moon."],
+	["space_hero", "Space Hero", "Save the Candy Moon from Captain Cavity."],
+	["crystal_miner", "Crystal Miner", "Mine 10 jawbreaker crystals."],
+	["temple_raider", "Temple Explorer", "Open the Jungle Temple's inner gate."],
+	["victory_lap", "Victory Lap", "Get the Victory Roadster from Gina."],
+	["dream_home", "Dream Home", "Own the Starlight Estate."],
 ]
 
 const REQUESTS := [
@@ -164,6 +176,17 @@ func sticker_done(id: String) -> bool:
 		"reborn": return Fun.rebirths() >= 1
 		"sprinkle_savior": return Story2.step() >= 7
 		"cool_hero": return Story2.step() >= 11
+		"deep_diver": return G.flag("zone_reef")
+		"mer_friend": return G.flag("queen_done")
+		"star_kid": return Story3.step() >= 4
+		"licensed": return G.flag("space_license")
+		"astronaut": return G.flag("zone_orbit")
+		"moonwalker": return G.flag("zone_moon")
+		"space_hero": return Story3.step() >= 7
+		"crystal_miner": return int(G.xdict("stats").get("mined", 0)) >= 10
+		"temple_raider": return G.flag("temple_open")
+		"victory_lap": return "victory" in G.cars_owned()
+		"dream_home": return L.owns("estate")
 		"sharpshooter": return G.xint("range_best") >= 30
 		"smasher": return int(G.xdict("stats").get("smash", 0)) >= 100
 		"treasure": return int(G.xdict("stats").get("treasure", 0)) >= 5
@@ -263,6 +286,8 @@ func talk(id: String) -> bool:
 				return true
 			if await Fun.talk(id):
 				return true
+			if await Story3.talk(id):
+				return true
 			return await J.talk(id)
 	return true
 
@@ -290,7 +315,7 @@ func npc_has_news(id: String) -> bool:
 			return G.flag("boss_done") and not G.flag("seen_statue")
 		"broker":
 			return E.total_biz_income() == 0 and G.coins >= 400
-	return J.npc_has_news(id) or Rg.npc_has_news(id) or Story2.npc_has_news(id) or Fun.npc_has_news(id)
+	return J.npc_has_news(id) or Rg.npc_has_news(id) or Story2.npc_has_news(id) or Fun.npc_has_news(id) or Story3.npc_has_news(id)
 
 
 # ================================================================== Art Museum

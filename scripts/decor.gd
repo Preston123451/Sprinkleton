@@ -95,11 +95,34 @@ func total_placed() -> int:
 func apply_to_interior(id: String, tiles: PackedByteArray, w: int, h: int) -> void:
 	if not L.is_home(id) or not L.owns(id):
 		return
+	var floor_t: int = G.world.interiors[id]["floor"] if G.world and G.world.interiors.has(id) else -1
 	for p in placed_in(id):
 		var x := int(p[1])
 		var y := int(p[2])
 		if x > 0 and y > 1 and x < w - 1 and y < h - 1:
+			# v1.2 houses got rooms: if a new wall is where this used to be, slide it to the nearest free floor
+			if floor_t >= 0 and tiles[y * w + x] != floor_t:
+				var np := _nearest_floor(tiles, w, h, Vector2i(x, y), floor_t)
+				if np.x < 0:
+					continue
+				x = np.x
+				y = np.y
+				p[1] = x
+				p[2] = y
 			tiles[y * w + x] = tile_for(str(p[0]))
+
+
+func _nearest_floor(tiles: PackedByteArray, w: int, h: int, from: Vector2i, floor_t: int) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bd := 99999
+	for y in range(2, h - 3):
+		for x in range(2, w - 2):
+			if tiles[y * w + x] == floor_t and absi(x - int(w / 2)) > 1:
+				var d := absi(x - from.x) + absi(y - from.y)
+				if d < bd:
+					bd = d
+					best = Vector2i(x, y)
+	return best
 
 
 ## Sprite decorations (gumball machine, statues...) for X.decor_for.
@@ -252,7 +275,7 @@ func can_place(home: String, tp: Vector2i, item: String) -> String:
 	var ih: int = w.interior["h"]
 	if tp.x <= 0 or tp.y <= 1 or tp.x >= iw - 1 or tp.y >= ih - 1:
 		return "That's the wall!"
-	var floor_t: int = w.INTERIORS[home]["floor"]
+	var floor_t: int = w.interiors[home]["floor"]
 	if w.tile_at(tp.x, tp.y) != floor_t:
 		return "Something is already there."
 	var entry := Vector2i(int(iw / 2), ih - 2)
@@ -292,7 +315,7 @@ func can_place(home: String, tp: Vector2i, item: String) -> String:
 				for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 					if seen.has(v + dv):
 						reach = true
-				if not reach and tt != w.WALL and tt != w.WALL_DARK:
+				if not reach and tt != w.WALL and tt != w.WALL_DARK and tt != w.POOL:
 					return "You wouldn't be able to reach something anymore!"
 	return ""
 

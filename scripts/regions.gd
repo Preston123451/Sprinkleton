@@ -36,8 +36,8 @@ func narrate(text: String) -> void:
 
 # ================================================================== generation
 func gen(w: Node, rng: RandomNumberGenerator) -> void:
-	var H: int = w.H
-	var Wd: int = w.W
+	var H: int = w.OLD_H    # v1.2: the map is bigger now; these regions keep their v1.0 size
+	var Wd: int = w.OLD_W
 	# ---- tree belt between the lake and the south (with two road gaps)
 	w.fill(3, SOUTH - 2, 146, 2, w.TREE)
 	# ---- village + fields meadow
@@ -135,7 +135,7 @@ func treasure_spots() -> Array:
 	var tries := 0
 	while out.size() < 5 and tries < 400:
 		tries += 1
-		var tp := Vector2i(rng.randi_range(6, 146), rng.randi_range(DESERT + 1, w.H - 4))
+		var tp := Vector2i(rng.randi_range(6, 146), rng.randi_range(DESERT + 1, w.OLD_H - 4))
 		if w.T(tp.x, tp.y) == w.DUNE and not dug.has("%d_%d_%d" % [G.day, tp.x, tp.y]):
 			out.append(tp)
 	return out
