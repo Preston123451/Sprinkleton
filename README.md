@@ -42,6 +42,10 @@ Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and
 - **iPhone / iPad / Android:** open that link, turn the phone sideways, and play with the
   on-screen D-pad and A / B buttons. For a full-screen app icon that also works offline, tap
   Share → **Add to Home Screen** (Safari). Names are typed in a pop-up box.
+  Prefer phone-style controls? **Settings > Mobile controls > Control style: Slide & tap**: slide a finger
+  anywhere to walk (or scroll menus) and tap the screen for A. Mobile controls also has button see-through,
+  button size, left-handed, a bigger-game option, and a sound test.
+- **No sound on iPhone?** Turn the volume up. The game now plays even in Silent mode (iOS 17 or newer).
 - **Chromebook (or any computer, offline):** download [`Sprinkleton.html`](https://preston123451.github.io/Sprinkleton/Sprinkleton.html) (one file), then open it
   from the Files app. Nothing to install.
 - Saves stay in that browser. The Home Screen app and the Safari tab keep **separate** saves, so pick one.

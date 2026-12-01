@@ -2439,6 +2439,18 @@ func _touch_ev(idx: int, vp_pos: Vector2, pressed: bool) -> void:
 	Touch._input(ev)
 
 
+func _drag_ev(idx: int, vp_pos: Vector2) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = idx
+	ev.position = get_tree().root.global_canvas_transform.affine_inverse() * vp_pos
+	Touch._input(ev)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
 func _tap(vp_pos: Vector2) -> void:
 	_touch_ev(0, vp_pos, true)
 	_touch_ev(0, vp_pos, false)   # same frame on purpose: the tap must still count
@@ -2545,6 +2557,86 @@ func touch_test() -> void:
 	_touch_ev(2, Touch.pad_c, false)
 	print("soul ", s0, " -> ", B.soul)
 	_check(B.soul.x < s0.x and B.soul.y < s0.y, "diagonal on the pad dodges up-left in battle")
+	# --- v1.2 Slide & tap: slide anywhere to move/scroll, tap = A
+	Opt.touch_style = 1
+	Touch.refresh()
+	_check(Touch._button_at(_btn("ok")).is_empty() and Touch._button_at(_btn("cancel")) == ["cancel"], "slide mode: A button gone, B still there")
+	res["i"] = -99
+	run_menu.call()
+	await _frames(2)
+	var c := Touch.game_rect.get_center()
+	_touch_ev(3, c, true)
+	_drag_ev(3, c + Vector2(0, 30))       # slide down: one step
+	await _frames(3)
+	_drag_ev(3, c + Vector2(0, 75))       # keep sliding: another step
+	await _frames(3)
+	_touch_ev(3, c + Vector2(0, 75), false)
+	await _frames(4)
+	await _tap(c)                          # tap anywhere = A
+	await _frames(10)
+	print("slide menu picked ", res["i"])
+	_check(res["i"] == 2, "slide down twice + tap picks the third item")
+	G.mode = "world"
+	p0 = W.pos
+	_touch_ev(4, c, true)
+	_drag_ev(4, c + Vector2(-60, 0))
+	await _frames(30)
+	_check(Input.is_action_pressed("left"), "sliding left holds left")
+	_touch_ev(4, c + Vector2(-60, 0), false)
+	await _frames(4)
+	print("slid ", p0, " -> ", W.pos)
+	_check(W.pos.x < p0.x and not Input.is_action_pressed("left"), "slide walks left, letting go stops")
+	_touch_ev(5, c, true)
+	_drag_ev(5, c + Vector2(5, 3))         # a tiny wiggle is still a tap
+	_touch_ev(5, c + Vector2(5, 3), false)
+	_check(Input.is_action_pressed("ok") and not Input.is_action_pressed("right"), "a wiggly tap still presses A")
+	await _frames(4)
+	_check(not Input.is_action_pressed("ok"), "A lets go after a tap")
+	# --- v1.2 mobile settings: left-handed, size, see-through, bigger game, saved
+	Opt.touch_style = 0
+	Opt.touch_lefty = true
+	Touch.refresh()
+	var vs2 := root.get_visible_rect().size
+	_check(Touch.pad_c.x > vs2.x / 2 and _btn("ok").x < vs2.x / 2 and _btn("menu").x < vs2.x / 2, "left-handed swaps sides")
+	_check(not Touch.game_rect.has_point(Touch.pad_c) and not Touch.game_rect.has_point(_btn("ok")), "left-handed controls still beside the game")
+	Opt.touch_lefty = false
+	for sz in [0, 3]:
+		Opt.touch_size = sz
+		Touch.refresh()
+		var on_screen := Rect2(Vector2.ZERO, vs2).grow(0.5).has_point(Touch.pad_c + Vector2(Touch.pad_r, Touch.pad_r)) and Rect2(Vector2.ZERO, vs2).grow(0.5).has_point(Touch.pad_c - Vector2(Touch.pad_r, Touch.pad_r))
+		for b in Touch.round_btns:
+			on_screen = on_screen and Rect2(Vector2.ZERO, vs2).grow(0.5).encloses(Rect2(b[1] - Vector2(b[2], b[2]), Vector2(b[2], b[2]) * 2))
+		for pl in Touch.pills:
+			on_screen = on_screen and Rect2(Vector2.ZERO, vs2).grow(0.5).encloses(pl[1])
+		print("size ", Opt.TOUCH_SIZES[sz][0], ": pad r ", Touch.pad_r, " A r ", Touch.round_btns[0][2])
+		_check(on_screen, "button size %s stays on screen" % Opt.TOUCH_SIZES[sz][0])
+	_check(Touch.pad_r > 60.0, "Huge makes the D-pad bigger")
+	Opt.touch_size = 1
+	Opt.touch_bigger = true
+	Touch.refresh()
+	print("bigger game: ", Touch.game_rect)
+	_check(not Touch.wide and Touch.game_rect.size.y >= vs2.y - 1.0, "Bigger game fills the screen height")
+	Opt.touch_bigger = false
+	Opt.touch_opacity = 40
+	Opt.touch_style = 1
+	Opt.save_settings()
+	Opt.touch_opacity = 100
+	Opt.touch_style = 0
+	Opt.load_settings()
+	_check(Opt.touch_opacity == 40 and Opt.touch_style == 1, "mobile settings are saved")
+	# the Mobile controls menu: A on "Control style" switches it back
+	Touch.refresh()
+	var mm := func(): await Opt.mobile_menu()
+	mm.call()
+	await _frames(3)
+	G.inject["ok"] = true
+	await _frames(6)
+	G.inject["cancel"] = true
+	await _frames(6)
+	_check(Opt.touch_style == 0, "Mobile controls menu changes the control style")
+	_check(Opt.show_mobile(), "Mobile controls shows up while touch is on")
+	Opt._reset_touch()
+	Opt.save_settings()
 	# --- a keyboard key switches back to the normal layout
 	var k := InputEventKey.new()
 	k.keycode = KEY_Z

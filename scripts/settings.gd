@@ -19,6 +19,15 @@ var text_speed := 1
 var keys := {}           # action -> physical keycode (int) overrides
 var capturing := false
 
+# v1.2 mobile / touch settings (used by the Touch autoload)
+const TOUCH_STYLES := ["D-pad & buttons", "Slide & tap"]
+const TOUCH_SIZES := [["Small", 0.8], ["Normal", 1.0], ["Big", 1.25], ["Huge", 1.5]]
+var touch_style := 0      # 0 = D-pad + A/B (default), 1 = slide anywhere to move, tap to OK
+var touch_opacity := 100  # 20..100 %
+var touch_size := 1       # index into TOUCH_SIZES
+var touch_lefty := false  # mirror the controls (D-pad on the right)
+var touch_bigger := false # wide phones: bigger game with the buttons on top of it
+
 # admin (only for this session, after typing the code)
 var admin := false
 var god_mode := false
@@ -46,6 +55,13 @@ func load_settings() -> void:
 	sfx_vol = clampi(int(d.get("sfx", sfx_vol)), 0, 10)
 	fullscreen = bool(d.get("fullscreen", false))
 	text_speed = clampi(int(d.get("text_speed", 1)), 0, TEXT_SPEEDS.size() - 1)
+	var tc = d.get("touch", {})
+	if typeof(tc) == TYPE_DICTIONARY:
+		touch_style = clampi(int(tc.get("style", 0)), 0, TOUCH_STYLES.size() - 1)
+		touch_opacity = clampi(int(tc.get("opacity", 100)), 20, 100)
+		touch_size = clampi(int(tc.get("size", 1)), 0, TOUCH_SIZES.size() - 1)
+		touch_lefty = bool(tc.get("lefty", false))
+		touch_bigger = bool(tc.get("bigger", false))
 	keys = {}
 	var k: Dictionary = d.get("keys", {})
 	for a in k:
@@ -53,7 +69,8 @@ func load_settings() -> void:
 
 
 func save_settings() -> void:
-	var d := {"music": music_vol, "sfx": sfx_vol, "fullscreen": fullscreen, "text_speed": text_speed, "keys": keys}
+	var d := {"music": music_vol, "sfx": sfx_vol, "fullscreen": fullscreen, "text_speed": text_speed, "keys": keys,
+		"touch": {"style": touch_style, "opacity": touch_opacity, "size": touch_size, "lefty": touch_lefty, "bigger": touch_bigger}}
 	var f := FileAccess.open(_path(), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(d))
@@ -70,6 +87,19 @@ func apply() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 	for a in keys:
 		_bind(a, int(keys[a]))
+
+
+func touch_scale() -> float:
+	return float(TOUCH_SIZES[touch_size][1])
+
+
+func _reset_touch() -> void:
+	touch_style = 0
+	touch_opacity = 100
+	touch_size = 1
+	touch_lefty = false
+	touch_bigger = false
+	Touch.refresh()
 
 
 func text_cps() -> float:
@@ -118,7 +148,20 @@ func settings_menu() -> void:
 		var descs := ["How loud the music is (0 = off).", "How loud the sound effects are.", "Fill the whole screen.",
 			"How fast the dialogue text appears.", "Change which keys do what.", "Put every setting back to normal.",
 			"For the game's owner. Needs a secret code.", ""]
+		var mobile := show_mobile()
+		if mobile:
+			opts.insert(4, "Mobile controls")
+			right.insert(4, TOUCH_STYLES[touch_style])
+			descs.insert(4, "Slide & tap or D-pad, button see-through, size, left-handed...")
+			opts[5] = "Keyboard keys"
 		var i = await G.ui.menu("SETTINGS", opts, right, descs)
+		if mobile:
+			if i == 4:
+				await mobile_menu()
+				save_settings()
+				continue
+			if i > 4:
+				i -= 1
 		match i:
 			0, 1:
 				var vals := []
@@ -145,6 +188,7 @@ func settings_menu() -> void:
 				sfx_vol = 7
 				fullscreen = false
 				text_speed = 1
+				_reset_touch()
 				keys = {}
 				_reset_keys()
 				apply()
@@ -164,6 +208,53 @@ func settings_menu() -> void:
 			_:
 				save_settings()
 				return
+		save_settings()
+
+
+## Show the "Mobile controls" settings: in the browser/phone versions, or whenever the
+## touch controls are on screen.
+func show_mobile() -> bool:
+	return Touch.active or OS.has_feature("web") or OS.has_feature("mobile")
+
+
+func mobile_menu() -> void:
+	var sel := 0
+	while true:
+		var opts := ["Control style", "Button see-through", "Button size", "Left-handed", "Game size", "Test sound", "Reset mobile settings", "Back"]
+		var right := [TOUCH_STYLES[touch_style], "%d%%" % touch_opacity, TOUCH_SIZES[touch_size][0], "ON" if touch_lefty else "OFF",
+			"Bigger" if touch_bigger else "Fit", "", "", ""]
+		var descs := [
+			"D-pad & buttons: the normal controls.  Slide & tap: slide a finger anywhere to walk, tap the screen for A.",
+			"How solid the buttons look (lower = more see-through).",
+			"Make the buttons smaller or bigger.",
+			"Swap sides: move with your right thumb, buttons on the left.",
+			"Fit: the game sits between the buttons.  Bigger: the game fills the screen and the buttons go on top.",
+			"Plays a jingle. Hear nothing? Turn the volume up, and on iPhone turn off Silent mode.",
+			"Put the mobile controls back to normal.", ""]
+		var i = await G.ui.menu("MOBILE CONTROLS", opts, right, descs, true, sel)
+		if i < 0 or i >= 7:
+			return
+		sel = i
+		match i:
+			0:
+				touch_style = (touch_style + 1) % TOUCH_STYLES.size()
+				G.ui.toast("Slide a finger to walk, tap for A!" if touch_style == 1 else "D-pad & buttons", Color("8ef04a"))
+			1:
+				touch_opacity = 100 if touch_opacity <= 20 else touch_opacity - 20
+			2:
+				touch_size = (touch_size + 1) % TOUCH_SIZES.size()
+			3:
+				touch_lefty = not touch_lefty
+			4:
+				touch_bigger = not touch_bigger
+			5:
+				Sfx.play("level")
+			6:
+				_reset_touch()
+				G.ui.toast("Mobile controls reset!", Color("8ef04a"))
+		Touch.refresh()
+		if i != 5:
+			Sfx.play("select")
 		save_settings()
 
 

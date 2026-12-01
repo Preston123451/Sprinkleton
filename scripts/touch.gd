@@ -6,6 +6,10 @@ extends CanvasLayer
 
 const PAD_DEAD := 10.0              # tiny wiggles in the middle don't move you
 const SIDE := 128.0                 # width of each side panel in "wide phone" layout (viewport px)
+const SLIDE_TAP := 14.0             # slide & tap: a finger that moves less than this is a tap
+const SLIDE_R := 46.0               # slide & tap: radius of the floating stick
+const SLIDE_STEP := 40.0            # slide & tap: keep sliding this far = one more menu step
+const TAP_MS := 450                 # slide & tap: longer than this isn't a tap
 
 # These are set by _layout() to fit the screen (all in viewport pixels).
 var pad_c := Vector2(78, 282)       # D-pad centre
@@ -23,6 +27,7 @@ var _held := {}          # finger index -> Array of actions that finger is holdi
 var _pad_vec := Vector2.ZERO
 var _press_frame := {}   # action -> frame it was pressed (for quick taps)
 var _canvas: Node2D
+var _slide := {}         # slide & tap: finger index -> {start, o (stick centre), last, t, max}
 
 
 func _ready() -> void:
@@ -52,7 +57,7 @@ func _layout() -> void:
 	if vs.x <= 0 or vs.y <= 0:
 		return
 	var s := minf((vs.x - SIDE * 2.0) / 640.0, vs.y / 360.0)
-	wide = s >= 0.72
+	wide = s >= 0.72 and not Opt.touch_bigger
 	tall = false
 	if not wide:
 		# Not much room at the sides.  Full-width game; if there's a strip left under it
@@ -117,7 +122,65 @@ func _layout() -> void:
 		for p in pills:
 			var r: Rect2 = p[1]
 			p[1] = Rect2(game_rect.position + r.position * s, r.size * s)
+	_resize_and_mirror(vs)
 	_canvas.queue_redraw()
+
+
+## Settings: button size (each group grows around its own middle) and left-handed (mirror).
+func _resize_and_mirror(vs: Vector2) -> void:
+	var k := Opt.touch_scale()
+	if k != 1.0:
+		pad_r *= k
+		var mid := Vector2.ZERO
+		for b in round_btns:
+			mid += b[1]
+		mid /= maxf(1.0, round_btns.size())
+		for b in round_btns:
+			b[1] = mid + ((b[1] as Vector2) - mid) * k
+			b[2] *= k
+		var box := Rect2()
+		for j in pills.size():
+			box = pills[j][1] if j == 0 else box.merge(pills[j][1])
+		var c := box.get_center()
+		for pl in pills:
+			var r: Rect2 = pl[1]
+			pl[1] = Rect2(c + (r.position - c) * k, r.size * k)
+	# keep everything on the screen
+	pad_c = pad_c.clamp(Vector2(pad_r + 4, pad_r + 4), vs - Vector2(pad_r + 4, pad_r + 4))
+	var shift := Vector2.ZERO
+	for b in round_btns:
+		var r: float = b[2]
+		var cc: Vector2 = b[1]
+		shift.x = minf(shift.x, vs.x - 4 - r - cc.x)
+		shift.y = minf(shift.y, vs.y - 4 - r - cc.y)
+	for b in round_btns:
+		b[1] = (b[1] as Vector2) + shift
+	shift = Vector2.ZERO
+	for pl in pills:
+		var r: Rect2 = pl[1]
+		shift.x = minf(shift.x, vs.x - 4 - r.end.x)
+		shift.y = maxf(shift.y, 4 - r.position.y)
+	for pl in pills:
+		pl[1] = Rect2((pl[1] as Rect2).position + shift, (pl[1] as Rect2).size)
+	if Opt.touch_lefty:
+		pad_c.x = vs.x - pad_c.x
+		for b in round_btns:
+			b[1] = Vector2(vs.x - b[1].x, b[1].y)
+		for pl in pills:
+			var r: Rect2 = pl[1]
+			pl[1] = Rect2(vs.x - r.end.x, r.position.y, r.size.x, r.size.y)
+
+
+## Re-read the settings (called by the Settings menu).
+func refresh() -> void:
+	for f in _held.keys():
+		_release_finger(f)
+	_slide.clear()
+	_layout()
+
+
+func slide_mode() -> bool:
+	return Opt.touch_style == 1
 
 
 func _default_controls() -> void:
@@ -159,14 +222,22 @@ func _input(event: InputEvent) -> void:
 		if t.pressed:
 			if not active:
 				_set_active(true)
-			_finger_at(t.index, _screen_pos(t.position))
+			var pos := _screen_pos(t.position)
+			if slide_mode() and _button_at(pos).is_empty():
+				_slide_start(t.index, pos)
+			else:
+				_finger_at(t.index, pos)
 			tapped.emit()
+		elif _slide.has(t.index):
+			_slide_end(t.index)
 		else:
 			_release_finger(t.index)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and active:
 		var d: InputEventScreenDrag = event
-		if _held.has(d.index):
+		if _slide.has(d.index):
+			_slide_move(d.index, _screen_pos(d.position))
+		elif _held.has(d.index):
 			_finger_at(d.index, _screen_pos(d.position))
 		get_viewport().set_input_as_handled()
 
@@ -183,6 +254,7 @@ func _set_active(on: bool) -> void:
 	if not on:
 		for f in _held.keys():
 			_release_finger(f)
+		_slide.clear()
 	_layout()
 
 
@@ -190,28 +262,49 @@ func _set_active(on: bool) -> void:
 func _finger_at(index: int, pos: Vector2) -> void:
 	var want: Array = []
 	var was: Array = _held.get(index, [])
-	var on_pad := pos.distance_to(pad_c) <= pad_r * 1.25 or (was.size() > 0 and _is_dir(was[0]))
+	var on_pad := not slide_mode() and (pos.distance_to(pad_c) <= pad_r * 1.25 or (was.size() > 0 and _is_dir(was[0])))
 	if on_pad:
 		var v := pos - pad_c
 		_pad_vec = v.limit_length(pad_r * 0.6) if v.length() > PAD_DEAD else Vector2.ZERO
-		if v.length() > PAD_DEAD:
-			var ang := rad_to_deg(v.angle())   # 0 = right, 90 = down
-			# 8 directions: each diagonal also holds both of its neighbours
-			if ang > -67.5 and ang < 67.5: want.append("right")
-			if ang > 112.5 or ang < -112.5: want.append("left")
-			if ang > 22.5 and ang < 157.5: want.append("down")
-			if ang < -22.5 and ang > -157.5: want.append("up")
+		want = _dirs(v)
 	elif was.is_empty():
-		for b in round_btns:
-			if pos.distance_to(b[1]) <= b[2] * 1.3:
-				want.append(b[0])
-		for p in pills:
-			if (p[1] as Rect2).grow(4).has_point(pos):
-				want.append(p[0])
+		want = _button_at(pos)
 		if want.is_empty():
 			want.append("_none")   # a tap on the game itself: ignore this finger
 	else:
 		want = was               # buttons stay held until the finger lifts
+	_set_held(index, want)
+
+
+## The buttons under a finger (in slide & tap mode there's no D-pad and no A button).
+func _button_at(pos: Vector2) -> Array:
+	var out := []
+	for b in round_btns:
+		if slide_mode() and b[0] == "ok":
+			continue
+		if pos.distance_to(b[1]) <= b[2] * 1.3:
+			out.append(b[0])
+	for p in pills:
+		if (p[1] as Rect2).grow(4).has_point(pos):
+			out.append(p[0])
+	return out
+
+
+## 8 directions from a thumb offset: each diagonal also holds both of its neighbours.
+func _dirs(v: Vector2) -> Array:
+	var want := []
+	if v.length() <= PAD_DEAD:
+		return want
+	var ang := rad_to_deg(v.angle())   # 0 = right, 90 = down
+	if ang > -67.5 and ang < 67.5: want.append("right")
+	if ang > 112.5 or ang < -112.5: want.append("left")
+	if ang > 22.5 and ang < 157.5: want.append("down")
+	if ang < -22.5 and ang > -157.5: want.append("up")
+	return want
+
+
+func _set_held(index: int, want: Array) -> void:
+	var was: Array = _held.get(index, [])
 	_held[index] = want
 	for a in was:
 		if not want.has(a) and a != "_none":
@@ -243,6 +336,47 @@ func _release_action(a: String) -> void:
 		if _pressed(a):
 			return   # another finger (or the same one again) is holding it now
 	Input.action_release(a)
+
+
+# ---------------------------------------------------------------- slide & tap
+## A finger went down on the game: it's a tap (A) unless it slides, then it's a stick.
+func _slide_start(index: int, pos: Vector2) -> void:
+	_slide[index] = {"start": pos, "o": pos, "last": pos, "t": Time.get_ticks_msec(), "max": 0.0}
+	_held[index] = []
+
+
+func _slide_move(index: int, pos: Vector2) -> void:
+	var s: Dictionary = _slide[index]
+	s["max"] = maxf(s["max"], pos.distance_to(s["start"]))
+	if s["max"] < SLIDE_TAP:
+		return
+	# the stick's middle follows the finger, so turning around works right away
+	var v: Vector2 = pos - s["o"]
+	if v.length() > SLIDE_R:
+		s["o"] = pos - v.normalized() * SLIDE_R
+		v = pos - s["o"]
+	var want := _dirs(v)
+	var was: Array = _held.get(index, [])
+	if want != was:
+		s["last"] = pos
+		_set_held(index, want)
+	elif not want.is_empty() and (pos - (s["last"] as Vector2)).dot(v.normalized()) > SLIDE_STEP:
+		# kept sliding the same way: one more step (scrolls through menus)
+		s["last"] = pos
+		for a in want:
+			G.inject[a] = true
+	_canvas.queue_redraw()
+
+
+func _slide_end(index: int) -> void:
+	var s: Dictionary = _slide[index]
+	_slide.erase(index)
+	_release_finger(index)
+	if s["max"] < SLIDE_TAP and Time.get_ticks_msec() - int(s["t"]) <= TAP_MS:
+		Input.action_press("ok")   # a tap = the A button
+		_press_frame["ok"] = Engine.get_process_frames()
+		_release_action("ok")
+	_canvas.queue_redraw()
 
 
 func _is_dir(a: String) -> bool:
@@ -325,6 +459,7 @@ func _draw_controls() -> void:
 	var edge := Color(1, 1, 1, 0.45)
 	var fill := Color(0.1, 0.07, 0.14, 0.35)
 	var lit := Color(1, 0.88, 0.4, 0.55)
+	var txt := Color(1, 1, 1, 0.85)
 	if wide or tall:
 		# side panels (also hide anything the game draws past its own edges)
 		var vs := get_tree().root.get_visible_rect().size
@@ -337,6 +472,54 @@ func _draw_controls() -> void:
 		ci.draw_rect(g.grow(1), Color(1, 1, 1, 0.12), false, 1.0)
 		fill = Color(1, 1, 1, 0.06)
 		edge = Color(1, 1, 1, 0.35)
+	# Settings: see-through buttons
+	var k := Opt.touch_opacity / 100.0
+	edge.a *= k
+	fill.a *= k
+	lit.a *= k
+	txt.a *= k
+	if slide_mode():
+		_draw_slide(ci, edge, fill, txt)
+	else:
+		_draw_pad(ci, edge, fill, lit)
+	# A / B
+	for b in round_btns:
+		if slide_mode() and b[0] == "ok":
+			continue
+		var on := _pressed(b[0])
+		ci.draw_circle(b[1], b[2], lit if on else fill)
+		ci.draw_arc(b[1], b[2], 0, TAU, 40, edge, 2.0)
+		Art.draw_text_centered(ci, b[1].x, b[1].y - 7, b[3], txt, 2)
+	# small pills
+	for p in pills:
+		var r: Rect2 = p[1]
+		ci.draw_rect(r, lit if _pressed(p[0]) else fill)
+		ci.draw_rect(r, edge, false, 1.5)
+		Art.draw_text_centered(ci, r.get_center().x, r.get_center().y - 4, p[2], txt, 1)
+
+
+## Slide & tap: a ring under each sliding finger, and a little hint where the D-pad was.
+func _draw_slide(ci: Node2D, edge: Color, fill: Color, txt: Color) -> void:
+	var sliding := false
+	for f in _slide:
+		var s: Dictionary = _slide[f]
+		if s["max"] < SLIDE_TAP:
+			continue
+		sliding = true
+		ci.draw_circle(s["o"], SLIDE_R, fill)
+		ci.draw_arc(s["o"], SLIDE_R, 0, TAU, 40, edge, 2.0)
+		var dv := Vector2.ZERO
+		for a in _held.get(f, []):
+			dv += {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[a]
+		ci.draw_circle((s["o"] as Vector2) + dv.normalized() * SLIDE_R * 0.6, 14, Color(1, 1, 1, 0.3 * txt.a))
+	if not sliding and (wide or tall):
+		var hint := Color(txt, txt.a * 0.6)
+		Art.draw_text_centered(ci, pad_c.x, pad_c.y - 18, "Slide to", hint, 1)
+		Art.draw_text_centered(ci, pad_c.x, pad_c.y - 6, "move", hint, 1)
+		Art.draw_text_centered(ci, pad_c.x, pad_c.y + 10, "Tap = A", hint, 1)
+
+
+func _draw_pad(ci: Node2D, edge: Color, fill: Color, lit: Color) -> void:
 	# D-pad: a ring, four arrows, and a knob that follows your thumb
 	ci.draw_circle(pad_c, pad_r, fill)
 	ci.draw_arc(pad_c, pad_r, 0, TAU, 48, edge, 2.0)
@@ -346,16 +529,4 @@ func _draw_controls() -> void:
 		var side := Vector2(-dir.y, dir.x) * 9
 		var base := tip - dir * 13
 		ci.draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), lit if _pressed(d[0]) else edge)
-	ci.draw_circle(pad_c + _pad_vec, 16, Color(1, 1, 1, 0.3))
-	# A / B
-	for b in round_btns:
-		var on := _pressed(b[0])
-		ci.draw_circle(b[1], b[2], lit if on else fill)
-		ci.draw_arc(b[1], b[2], 0, TAU, 40, edge, 2.0)
-		Art.draw_text_centered(ci, b[1].x, b[1].y - 7, b[3], Color(1, 1, 1, 0.85), 2)
-	# small pills
-	for p in pills:
-		var r: Rect2 = p[1]
-		ci.draw_rect(r, lit if _pressed(p[0]) else fill)
-		ci.draw_rect(r, edge, false, 1.5)
-		Art.draw_text_centered(ci, r.get_center().x, r.get_center().y - 4, p[2], Color(1, 1, 1, 0.85), 1)
+	ci.draw_circle(pad_c + _pad_vec, 16, Color(1, 1, 1, 0.3 * edge.a / 0.45))
