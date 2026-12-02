@@ -351,6 +351,7 @@ var just_updated := ""
 # ================================================================== drawing
 func _process(delta: float) -> void:
 	t += delta
+	_web_update_check()
 	if state != "":
 		queue_redraw()
 	elif visible:
@@ -388,3 +389,25 @@ func _draw() -> void:
 			for i in lines.size():
 				Art.draw_text_centered(self, 320, 170 + i * 16, lines[i], Color("fffaf0"), 1)
 			Art.draw_text_centered(self, 320, 225, "Your save was not touched.", Color("8ef04a"), 1)
+
+
+# ------------------------------------------------------------------ web / phone auto-update (v1.4)
+## The page sets window.__sprUpdate = 1 when a new version has taken over (see export_presets.cfg).
+## We reload on the title screen, so nobody loses progress mid-game.
+var _web_win: JavaScriptObject
+var _web_told := false
+
+
+func _web_update_check() -> void:
+	if not OS.has_feature("web") or G.test_mode or Engine.get_process_frames() % 30 != 0:
+		return
+	if _web_win == null:
+		_web_win = JavaScriptBridge.get_interface("window")
+	if _web_win == null or int(_web_win.__sprUpdate) != 1:
+		return
+	if G.mode == "title":
+		_web_win.__sprUpdate = 2
+		JavaScriptBridge.eval("location.reload()")
+	elif not _web_told and G.ui != null:
+		_web_told = true
+		G.ui.toast("New version ready! Go to the title screen (or reopen) to get it.", Color("8ef04a"))

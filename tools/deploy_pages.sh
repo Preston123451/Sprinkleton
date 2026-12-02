@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 mkdir -p build/web
 godot --headless --path . --export-release "Web" build/web/index.html
+python3 tools/patch_sw.py build/web/index.service.worker.js   # new versions take over right away
 python3 tools/make_single_html.py build/web build/Sprinkleton.html
 
 TMP=$(mktemp -d)

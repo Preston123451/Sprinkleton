@@ -9,17 +9,17 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Mac:** download `Sprinkleton-v1.3.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
+- **Mac:** download `Sprinkleton-v1.4.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
   first time (the game isn't signed by Apple, so a normal double-click is blocked once). Mac doesn't
   auto-update yet: grab the new zip from this page when there's an update.
-- **Windows:** download `Sprinkleton-v1.3.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v1.4.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v1.3.0-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v1.4.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -126,6 +126,14 @@ Speedway racers.
 | Steer | Left / Right |
 | Use item | Z |
 | Sugar Boost | X |
+
+## v1.4: phone mini games + auto-update
+Phones and tablets only:
+- **Touch mini games** (Mobile settings > Touch & feel, OFF by default): play work and fun mini games
+  right on the screen. Tap quiz answers, shelves, teeth, swimmers, targets, ingredients and soda flavors;
+  drag to dodge in Gym and to move the Candy Factory basket. The D-pad still works too.
+- **Auto-update on phones:** the website version now switches to a new version as soon as it's downloaded.
+  If you're on the title screen it reloads by itself; mid-game you get a note and it updates next time.
 
 ## v1.3: the phone update
 Phones and tablets only (the PC version plays the same as before):

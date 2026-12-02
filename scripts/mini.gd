@@ -1024,6 +1024,10 @@ func _draw() -> void:
 			_draw_catch()
 		"chef":
 			_draw_chef()
+	if touch_on() and mode != "chef" and mode != "race" and not ending:
+		var y0 := 326.0 if mode == "sort" else 318.0
+		draw_rect(Rect2(0, y0, 640, 360 - y0), Color(0.11, 0.08, 0.14, 0.92))
+		Art.draw_text_centered(self, 320, y0 + 13, touch_hint(), Color("fffaf0"), 1)
 	if msg_t > 0:
 		var mc := msg_col
 		mc.a = clamp(msg_t * 2.0, 0.0, 1.0)
@@ -1153,3 +1157,103 @@ func _draw_chef() -> void:
 		Art.draw_text(self, gp + Vector2(30, 16), f["name"], Color("fffaf0"), 1)
 	Art.draw_text(self, Vector2(250, 8), "TIME %d" % int(ceil(time_left)), Color("fffaf0"), 2)
 	Art.draw_text(self, Vector2(430, 8), "EARNED ©%d" % earned, Color("8ef04a"), 2)
+
+
+# ------------------------------------------------------------------ v1.4 touch mini games
+## Mobile settings > Touch mini games: tap and drag right on the game instead of using the D-pad.
+var tfinger := Vector2(-1, -1)   # where the finger is now (game px), or (-1,-1)
+var tlast := Vector2.ZERO
+
+
+func touch_on() -> bool:
+	return active and Opt.touch_minis and Touch.active
+
+
+func touch_press(gp: Vector2) -> void:
+	tfinger = gp
+	tlast = gp
+	if ending:
+		if t > 0.5:
+			G.inject["ok"] = true
+		return
+	match mode:
+		"math", "spell":
+			for i in q_opts.size():
+				if Rect2(120, 190 + i * 50, 400, 40).grow(4).has_point(gp):
+					q_sel = i
+					G.inject["ok"] = true
+		"chef":
+			if cooking:
+				G.inject["ok"] = true
+				return
+			for k in 4:
+				if Rect2(30 + k * 75, 300, 70, 40).grow(5).has_point(gp):
+					G.inject[INGR[k]["act"]] = true
+		"lifeguard":
+			ring = gp.clamp(Vector2(30, 70), Vector2(610, 300))
+			G.inject["ok"] = true
+		"sort":
+			if gp.y > 150:
+				G.inject[["left", "up", "right"][clampi(int((gp.x - 25.0) / 190.0), 0, 2)]] = true
+		"brush":
+			var pos := [Vector2(170, 190), Vector2(320, 120), Vector2(470, 190), Vector2(320, 255)]
+			var best := -1
+			var bd := 70.0
+			for i in 4:
+				var d: float = (pos[i] as Vector2).distance_to(gp)
+				if d < bd:
+					bd = d
+					best = i
+			if best >= 0:
+				G.inject[["left", "up", "right", "down"][best]] = true
+		"range":
+			cross = gp.clamp(Vector2(30, 70), Vector2(610, 280))
+			G.inject["ok"] = true
+		"rage":
+			var best2 := -1
+			var bd2 := 56.0
+			for i in slots.size():
+				var d2: float = (slots[i]["p"] as Vector2).distance_to(gp)
+				if d2 < bd2:
+					bd2 = d2
+					best2 = i
+			if best2 >= 0:
+				slot_sel = best2
+				G.inject["ok"] = true
+		"fish":
+			G.inject["ok"] = true
+
+
+func touch_drag(gp: Vector2) -> void:
+	if tfinger.x < 0:
+		return
+	var dv := gp - tlast
+	tlast = gp
+	tfinger = gp
+	if ending:
+		return
+	match mode:
+		"gym":   # drag anywhere: you move the same way (your finger never covers you)
+			soul = (soul + dv * 1.2).clamp(arena.position + Vector2(6, 6), arena.end - Vector2(6, 6))
+		"catch":
+			basket_x = clampf(basket_x + dv.x * 1.3, 60, 580)
+
+
+func touch_release() -> void:
+	tfinger = Vector2(-1, -1)
+
+
+## Hints for the bottom of the screen when Touch mini games is on.
+func touch_hint() -> String:
+	match mode:
+		"math", "spell": return "Tap the right answer!"
+		"gym": return "Drag anywhere to dodge the balls!"
+		"catch": return "Drag left and right to move the basket!"
+		"chef": return "Tap the ingredients in order, then tap to cook in the green!"
+		"lifeguard": return "Tap swimmers to save them. Not the beach balls!"
+		"sort": return "Tap the right shelf!"
+		"brush": return "Tap the tooth with the Sugar Bug!"
+		"range": return "Tap targets to shoot! Gummies +1, GOLD +3, SOUR -2!"
+		"rage": return "Tap things to SMASH them! Fast = combos!"
+		"fish": return "Wait for the bobber to dip... then tap!"
+	return ""

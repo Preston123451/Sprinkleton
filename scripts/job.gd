@@ -180,6 +180,8 @@ func _draw() -> void:
 		draw_rect(Rect2(gp + Vector2(3, 3), Vector2(30, 30)), Color("#" + f["col"]))
 		Art.draw_text(self, gp + Vector2(12, 10), f["arrow"], Color("fffaf0"), 2)
 		Art.draw_text(self, gp + Vector2(40, 12), f["name"], Color("fffaf0"), 2)
+	if touch_on() and not ending:
+		Art.draw_text(self, Vector2(400, 330), "Tap the flavors in order!", Color("fffaf0"), 1)
 	# header
 	draw_rect(Rect2(0, 0, 640, 30), Color(0.11, 0.08, 0.14, 0.85))
 	Art.draw_text(self, Vector2(12, 8), "FIZZY POP SHIFT", Color("ffe066"), 2)
@@ -202,3 +204,28 @@ func _bar(r: Rect2, frac: float, col: Color) -> void:
 	var f := r.grow(-1)
 	f.size.x *= clamp(frac, 0.0, 1.0)
 	draw_rect(f, col)
+
+
+# ------------------------------------------------------------------ v1.4 touch mini games
+func touch_on() -> bool:
+	return active and Opt.touch_minis and Touch.active
+
+
+## Tap a flavor box to pour it (or tap anywhere when the shift is over).
+func touch_press(gp: Vector2) -> void:
+	if ending:
+		G.inject["ok"] = true
+		return
+	for i in 4:
+		var bp := Vector2(400 + (i % 2) * 110, 240 + int(i / 2) * 44)
+		if Rect2(bp, Vector2(100, 36)).grow(5).has_point(gp):
+			G.inject[FLAVORS[i]["act"]] = true
+			return
+
+
+func touch_drag(_gp: Vector2) -> void:
+	pass
+
+
+func touch_release() -> void:
+	pass

@@ -2478,6 +2478,121 @@ func _gs(gp: Vector2) -> Vector2:
 	return get_tree().root.global_canvas_transform * gp   # game px -> screen px
 
 
+func _mini_start(m: String) -> Node:
+	var M = G.main.mini
+	G.main.play_mini(m)
+	await _frames(3)
+	return M
+
+
+func _mini_stop(M) -> void:
+	M._done.emit(0)
+	await _frames(3)
+
+
+func _touch_v14() -> void:
+	var root := get_tree().root
+	root.size = Vector2i(852, 393)
+	Opt._reset_touch()
+	G.mode = "world"
+	Touch.refresh()
+	await _frames(2)
+	_check(not Opt.touch_minis, "Touch mini games is OFF by default")
+	# OFF: tapping an answer does nothing
+	var M = await _mini_start("math")
+	await _tap(_gs(Vector2(320, 190 + M.q_ans * 50 + 20)))
+	_check(M.score == 0 and M.q_num == 1, "OFF: tapping a quiz answer does nothing")
+	await _mini_stop(M)
+	Opt.touch_minis = true
+	# quiz
+	M = await _mini_start("math")
+	await _tap(_gs(Vector2(320, 190 + M.q_ans * 50 + 20)))
+	_check(M.score == 1 and M.q_num == 2, "quiz: tap the right answer")
+	await _mini_stop(M)
+	# brushing
+	M = await _mini_start("brush")
+	M.bug_tooth = 2
+	M.bug_t = 9.0
+	await _tap(_gs(Vector2(470, 190)))
+	_check(M.brushed == 1, "brushing: tap the bug's tooth")
+	await _mini_stop(M)
+	# shelving
+	M = await _mini_start("sort")
+	M.book_ans = 2
+	M.book_t = 9.0
+	await _tap(_gs(Vector2(500, 250)))
+	_check(M.score == 1, "books: tap the shelf")
+	await _mini_stop(M)
+	# lifeguard
+	M = await _mini_start("lifeguard")
+	M.swimmers = [{"p": Vector2(200, 200), "life": 9.0, "ball": false, "c": 0}]
+	M.swim_acc = 99.0
+	await _tap(_gs(Vector2(200, 200)))
+	_check(M.saved == 1, "lifeguard: tap a swimmer to save them")
+	await _mini_stop(M)
+	# range
+	M = await _mini_start("range")
+	await _tap(_gs(Vector2(300, 200)))
+	_check(M.cross.distance_to(Vector2(300, 200)) < 2.0 and M.bubbles.size() >= 1, "range: tap to aim + shoot")
+	await _mini_stop(M)
+	# candy crazy
+	M = await _mini_start("rage")
+	await _tap(_gs(M.slots[5]["p"]))
+	_check(M.smashed >= 1 and M.slot_sel == 5, "candy crazy: tap to smash")
+	await _mini_stop(M)
+	# catch (drag)
+	M = await _mini_start("catch")
+	var b0: float = M.basket_x
+	_touch_ev(0, _gs(Vector2(320, 200)), true)
+	for j in 5:
+		_drag_ev(0, _gs(Vector2(320 + (j + 1) * 16, 200)))
+		await _frames(1)
+	_touch_ev(0, _gs(Vector2(400, 200)), false)
+	_check(M.basket_x > b0 + 60.0, "catch: drag moves the basket")
+	await _mini_stop(M)
+	# gym (drag)
+	M = await _mini_start("gym")
+	M.balls.clear()
+	var s0: Vector2 = M.soul
+	_touch_ev(0, _gs(Vector2(320, 300)), true)
+	for j in 4:
+		_drag_ev(0, _gs(Vector2(320, 300 - (j + 1) * 10)))
+		await _frames(1)
+	_touch_ev(0, _gs(Vector2(320, 260)), false)
+	_check(M.soul.y < s0.y - 30.0, "gym: drag to dodge")
+	await _mini_stop(M)
+	# chef: tap ingredients in order
+	M = await _mini_start("chef")
+	var first: int = M.order[0]
+	await _tap(_gs(Vector2(30 + first * 75 + 35, 320)))
+	_check(M.plate.size() == 1, "chef: tap an ingredient")
+	await _mini_stop(M)
+	# the D-pad still works in mini games
+	M = await _mini_start("math")
+	var sel0: int = M.q_sel
+	await _tap(Touch.pad_c + Vector2(0, Touch.pad_r * 0.7))
+	_check(M.q_sel != sel0, "the D-pad still works in mini games")
+	await _mini_stop(M)
+	# Fizzy Pop job
+	var J = G.main.job
+	G.main.play_job()
+	await _frames(3)
+	var want: int = J.order[0]
+	await _tap(_gs(Vector2(400 + (want % 2) * 110 + 50, 240 + int(want / 2) * 44 + 18)))
+	_check(J.cup.size() == 1, "Fizzy Pop: tap a flavor")
+	J.active = false
+	J._done.emit(0)
+	await _frames(3)
+	# saved
+	Opt.save_settings()
+	Opt.touch_minis = false
+	Opt.load_settings()
+	_check(Opt.touch_minis, "Touch mini games setting is saved")
+	Opt._reset_touch()
+	Opt.save_settings()
+	G.mode = "world"
+
+
 func _touch_v13(res: Dictionary, run_menu: Callable) -> void:
 	var W = G.world
 	var root := get_tree().root
@@ -2822,6 +2937,7 @@ func touch_test() -> void:
 	Opt.save_settings()
 	# ================= v1.3 phone extras
 	await _touch_v13(res, run_menu)
+	await _touch_v14()
 	# --- a keyboard key switches back to the normal layout
 	var k := InputEventKey.new()
 	k.keycode = KEY_Z

@@ -39,6 +39,7 @@ var touch_tapmenus := true # tap menu rows / tap to skip text / tap the minimap
 var touch_gestures := true # 2-finger tap = B, 3-finger tap = MENU, pinch the map
 var touch_vibrate := true # little buzz on button presses (Android; iPhone 18+ in Safari)
 var touch_fade := false   # fade the buttons when you haven't touched them in a while
+var touch_minis := false  # v1.4: tap/drag right on mini games
 var touch_quick := false  # extra RUN button (turns auto-run on/off)
 var mobile_gfx := 1       # Fast / Balanced / Sharpest (browser on a phone)
 var keep_awake := true    # stop the phone screen from going dark while playing
@@ -99,6 +100,7 @@ func load_settings() -> void:
 		touch_vibrate = bool(tc.get("vibrate", true))
 		touch_fade = bool(tc.get("fade", false))
 		touch_quick = bool(tc.get("quick", false))
+		touch_minis = bool(tc.get("minis", false))
 		mobile_gfx = clampi(int(tc.get("gfx", 1)), 0, GFX.size() - 1)
 		keep_awake = bool(tc.get("awake", true))
 		touch_back = bool(tc.get("back", true))
@@ -123,7 +125,7 @@ func save_settings() -> void:
 	var d := {"music": music_vol, "sfx": sfx_vol, "fullscreen": fullscreen, "text_speed": text_speed, "keys": keys,
 		"touch": {"style": touch_style, "opacity": touch_opacity, "size": touch_size, "lefty": touch_lefty, "bigger": touch_bigger,
 			"height": touch_height, "edge": touch_edge, "sens": touch_sens, "tapmenus": touch_tapmenus, "gestures": touch_gestures,
-			"vibrate": touch_vibrate, "fade": touch_fade, "quick": touch_quick, "gfx": mobile_gfx, "awake": keep_awake, "back": touch_back, "tips": tips_seen},
+			"vibrate": touch_vibrate, "fade": touch_fade, "quick": touch_quick, "minis": touch_minis, "gfx": mobile_gfx, "awake": keep_awake, "back": touch_back, "tips": tips_seen},
 		"more": {"auto_run": auto_run, "minimap": minimap, "clock24": clock24, "battery": battery, "win_size": win_size, "sharp": sharp,
 			"save_on_leave": save_on_leave, "show_fps": show_fps}}
 	var f := FileAccess.open(_path(), FileAccess.WRITE)
@@ -180,6 +182,7 @@ func _reset_touch() -> void:
 	touch_vibrate = true
 	touch_fade = false
 	touch_quick = false
+	touch_minis = false
 	mobile_gfx = 1
 	keep_awake = true
 	touch_back = true
@@ -494,6 +497,8 @@ func _mobile_feel() -> void:
 	await _sub_menu("TOUCH & FEEL", func() -> Array: return [
 		["Tap menus", _onoff(touch_tapmenus), "Tap a menu row to pick it, tap to skip talking, drag to scroll, tap the minimap to open the map.",
 			func(): touch_tapmenus = not touch_tapmenus],
+		["Touch mini games", _onoff(touch_minis), "Work and fun mini games: tap answers, shelves, teeth, swimmers and targets, drag to dodge and catch. No D-pad needed!",
+			func(): touch_minis = not touch_minis],
 		["Gestures", _onoff(touch_gestures), "Two-finger tap = B (back).  Three-finger tap = MENU.  On the big map: drag to look around, pinch to zoom.",
 			func(): touch_gestures = not touch_gestures],
 		["Slide speed", TOUCH_SENS[touch_sens], "Slide & tap: how far you slide to move one step in a menu.",
@@ -529,6 +534,7 @@ func phone_tips() -> void:
 		"Two-finger tap = B (back).  Three-finger tap = opens the MENU.",
 		"Tap the minimap to open the big map.  On the big map, drag to look around and pinch to zoom.",
 		"Thumbs tired?  Try Floating D-pad or Slide & tap in Control style, or turn on the RUN button.",
+		"Mini games tricky with the D-pad?  Turn on Touch mini games (Touch & feel) to tap and drag right on the game.",
 		"Phone getting warm?  Set Screen detail to Fast and turn Battery saver on.",
 		"Your game saves itself when you switch apps, so you never lose progress.",
 	]

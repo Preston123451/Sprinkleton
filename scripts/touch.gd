@@ -36,7 +36,8 @@ var _float_finger := -1
 var _last_touch := 0     # msec of the last touch (fade when idle)
 var _fade := 1.0
 var _last_hp := -1
-var _pinch := 0.0        # big map: finger distance at the last zoom step
+var _pinch := 0.0
+var _minif := {}          # v1.4: fingers playing a mini game directly        # big map: finger distance at the last zoom step
 var _win: JavaScriptObject = null
 var _backs := -1
 
@@ -204,6 +205,7 @@ func refresh() -> void:
 		_release_finger(f)
 	_slide.clear()
 	_game.clear()
+	_minif.clear()
 	_layout()
 
 
@@ -265,6 +267,13 @@ func _input(event: InputEvent) -> void:
 			if _held.has(t.index) or _slide.has(t.index):
 				_finger_up(t.index)   # (a lost "finger up": start fresh)
 			var free := _button_at(pos).is_empty()
+			var mg = _mini_target()
+			if free and mg != null and (slide_mode() or pos.distance_to(pad_c) > pad_r * 1.25):
+				_minif[t.index] = true
+				mg.touch_press(t.position)
+				tapped.emit()
+				get_viewport().set_input_as_handled()
+				return
 			if free and floating() and _float_finger < 0 and _in_float_zone(pos) and not _ui_taps():
 				_float_finger = t.index
 				pad_c = pos.clamp(Vector2(pad_r, pad_r), get_tree().root.get_visible_rect().size - Vector2(pad_r, pad_r))
@@ -280,13 +289,22 @@ func _input(event: InputEvent) -> void:
 					_gest_down()
 					_pinch = 0.0
 			tapped.emit()
+		elif _minif.has(t.index):
+			_minif.erase(t.index)
+			var mg2 = _mini_target()
+			if mg2 != null and _minif.is_empty():
+				mg2.touch_release()
 		else:
 			_finger_up(t.index)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and active:
 		var d: InputEventScreenDrag = event
 		_last_touch = Time.get_ticks_msec()
-		if _slide.has(d.index):
+		if _minif.has(d.index):
+			var mg3 = _mini_target()
+			if mg3 != null:
+				mg3.touch_drag(d.position)
+		elif _slide.has(d.index):
 			_slide_move(d.index, _screen_pos(d.position))
 			if (_slide[d.index]["max"] as float) >= SLIDE_TAP:
 				_gest["moved"] = true
@@ -773,3 +791,14 @@ func _process(delta: float) -> void:
 	if G.hp < _last_hp and (G.mode == "battle" or G.mode == "world"):
 		buzz(45)
 	_last_hp = G.hp
+
+
+## v1.4: the mini game that takes taps right now (Touch mini games on), or null.
+func _mini_target():
+	if not Opt.touch_minis or G.main == null:
+		return null
+	if G.mode == "mini" and G.main.mini != null and G.main.mini.active:
+		return G.main.mini
+	if G.mode == "job" and G.main.job != null and G.main.job.active:
+		return G.main.job
+	return null
