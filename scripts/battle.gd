@@ -313,6 +313,20 @@ func _process(delta: float) -> void:
 			_update_dodge(delta)
 
 
+## Phones: tap a big battle button to pick it, or tap anywhere to stop the aim bar.
+func tap_at(gp: Vector2) -> bool:
+	if state == "main":
+		for i in 4:
+			if Rect2(30 + i * 148, 290, 136, 50).has_point(gp):
+				sel = i
+				G.inject["ok"] = true
+				return true
+	elif state == "aim":
+		G.inject["ok"] = true
+		return true
+	return false
+
+
 func _aim_finish(mult: float) -> void:
 	await get_tree().create_timer(0.35).timeout
 	state = ""

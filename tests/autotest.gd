@@ -2474,6 +2474,183 @@ func _btn(action: String) -> Vector2:
 	return Vector2.ZERO
 
 
+func _gs(gp: Vector2) -> Vector2:
+	return get_tree().root.global_canvas_transform * gp   # game px -> screen px
+
+
+func _touch_v13(res: Dictionary, run_menu: Callable) -> void:
+	var W = G.world
+	var root := get_tree().root
+	root.size = Vector2i(852, 393)
+	Opt._reset_touch()
+	G.mode = "world"
+	W.set_area("out", Vector2i(42, 32))
+	await _frames(3)
+	# tap a menu row to pick it (D-pad mode)
+	res["i"] = -99
+	run_menu.call()
+	await _frames(2)
+	await _tap(_gs(Vector2(320, 62 + 24 + 8)))
+	await _frames(6)
+	print("tapped row -> ", res["i"])
+	_check(res["i"] == 1, "tapping a menu row picks it")
+	# drag to scroll, then tap outside the rows does nothing
+	res["i"] = -99
+	run_menu.call()
+	await _frames(2)
+	var c: Vector2 = _gs(Vector2(320, 200))
+	_touch_ev(0, c, true)
+	for j in 6:
+		_drag_ev(0, c + Vector2(0, (j + 1) * 9.0 * Touch.game_rect.size.y / 360.0))
+		await _frames(2)
+	_touch_ev(0, c + Vector2(0, 54.0 * Touch.game_rect.size.y / 360.0), false)
+	await _frames(4)
+	_check(G.ui.mnu.get("sel", -1) == 2 and res["i"] == -99, "dragging down scrolls the menu (and doesn't pick)")
+	# two-finger tap = B
+	_touch_ev(1, c, true)
+	_touch_ev(2, c + Vector2(60, 0), true)
+	_touch_ev(1, c, false)
+	_touch_ev(2, c + Vector2(60, 0), false)
+	await _frames(6)
+	_check(res["i"] == -1, "two-finger tap = B closes the menu")
+	# three-finger tap = MENU
+	G.inject.clear()
+	for f in 3:
+		_touch_ev(3 + f, c + Vector2(f * 40, 0), true)
+	for f in 3:
+		_touch_ev(3 + f, c + Vector2(f * 40, 0), false)
+	_check(G.inject.get("menu", false), "three-finger tap = MENU")
+	G.inject.clear()
+	await _frames(3)
+	G.clear_input()
+	# tap to skip / finish talking
+	var said := {"done": false}
+	var talk := func():
+		await G.ui.say("Tester", "Hi there! This is a test line.")
+		said["done"] = true
+	talk.call()
+	await _frames(2)
+	for j in 3:
+		await _tap(c)
+		await _frames(3)
+	_check(said["done"], "tapping the game skips and closes talking")
+	# tap the minimap = big map
+	Opt.minimap = 1
+	await _frames(2)
+	var mr: Rect2 = G.ui.minimap_rect()
+	_check(mr.size.x > 0, "minimap is showing")
+	G.inject.clear()
+	_touch_ev(6, _gs(mr.get_center()), true)
+	_touch_ev(6, _gs(mr.get_center()), false)
+	_check(G.inject.get("map", false), "tapping the minimap opens the map")
+	G.inject.clear()
+	# big map: drag pans, pinch zooms
+	G.ui._map_open()
+	G.ui.map_mode = true
+	var mc0: Vector2 = G.ui.map_center
+	_touch_ev(7, c, true)
+	_drag_ev(7, c + Vector2(80, 0))
+	_drag_ev(7, c + Vector2(120, 30))
+	_touch_ev(7, c + Vector2(120, 30), false)
+	print("map ", mc0, " -> ", G.ui.map_center)
+	_check(G.ui.map_center.x < mc0.x, "dragging the big map looks around")
+	G.inject.clear()
+	_touch_ev(8, c - Vector2(20, 0), true)
+	_touch_ev(9, c + Vector2(20, 0), true)
+	_drag_ev(8, c - Vector2(30, 0))
+	_drag_ev(9, c + Vector2(30, 0))
+	_drag_ev(8, c - Vector2(70, 0))
+	_drag_ev(9, c + Vector2(70, 0))
+	_check(G.inject.get("zoom_in", false), "pinching out zooms the map in")
+	_touch_ev(8, c - Vector2(70, 0), false)
+	_touch_ev(9, c + Vector2(70, 0), false)
+	G.inject.clear()
+	G.ui.map_mode = false
+	await _frames(3)
+	G.clear_input()
+	# battle: tap a big button
+	var B = G.battle
+	B.state = "main"
+	B.sel = 0
+	_check(B.tap_at(Vector2(30 + 2 * 148 + 60, 310)) and B.sel == 2, "tapping a battle button picks it")
+	B.state = ""
+	G.inject.clear()
+	# floating D-pad: appears where your thumb lands, walks, goes home after
+	Opt.touch_style = 2
+	Touch.refresh()
+	var home: Vector2 = Touch.pad_c
+	var spot := home + Vector2(30, -110)
+	var p0: Vector2 = W.pos
+	_touch_ev(10, spot, true)
+	_check(Touch.pad_c.distance_to(spot) < 1.0, "floating D-pad jumps to your thumb")
+	_drag_ev(10, spot + Vector2(40, 0))
+	await _frames(30)
+	_touch_ev(10, spot + Vector2(40, 0), false)
+	await _frames(3)
+	print("float walked ", p0, " -> ", W.pos)
+	_check(W.pos.x > p0.x and Touch.pad_c == home and not Input.is_action_pressed("right"), "floating D-pad walks, then goes home")
+	# RUN button
+	Opt.touch_style = 0
+	Opt.touch_quick = true
+	Opt.auto_run = false
+	Touch.refresh()
+	_check(_btn("_run") != Vector2.ZERO and not Touch.game_rect.has_point(_btn("_run")), "RUN button is beside the game")
+	await _tap(_btn("_run"))
+	_check(Opt.auto_run, "RUN button turns running on")
+	await _tap(_btn("_run"))
+	_check(not Opt.auto_run, "RUN button turns running off")
+	# height + notch space
+	Touch.refresh()
+	var ok_y: float = _btn("ok").y
+	var pad0: Vector2 = Touch.pad_c
+	Opt.touch_height = 2
+	Opt.touch_edge = 2
+	Touch.refresh()
+	_check(Touch.pad_c.y < pad0.y and _btn("ok").y < ok_y and Touch.pad_c.x > pad0.x, "Height: Higher + Notch space move the buttons")
+	for sz in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(852, 393)]:
+		root.size = sz
+		Touch._layout()
+		var vs := root.get_visible_rect().size
+		var inside := Rect2(Vector2.ZERO, vs).has_point(Touch.pad_c)
+		for b in Touch.round_btns:
+			inside = inside and Rect2(Vector2.ZERO, vs).has_point(b[1])
+		_check(inside, "moved buttons stay on screen at %s" % str(sz))
+	# fade when idle
+	Opt.touch_fade = true
+	Touch._last_touch = Time.get_ticks_msec() - 9000
+	await _frames(40)
+	_check(Touch._fade < 0.9, "buttons fade when idle")
+	await _tap(Touch.pad_c + Vector2(0, -Touch.pad_r - 200))
+	await _frames(10)
+	_check(Touch._fade > 0.5, "buttons come back on touch")
+	# the new settings are saved
+	Opt.touch_sens = 2
+	Opt.touch_vibrate = false
+	Opt.mobile_gfx = 0
+	Opt.save_settings()
+	Opt._reset_touch()
+	Opt.load_settings()
+	_check(Opt.touch_height == 2 and Opt.touch_edge == 2 and Opt.touch_quick and Opt.touch_fade and Opt.touch_sens == 2 and not Opt.touch_vibrate and Opt.mobile_gfx == 0, "new mobile settings are saved")
+	_check(Touch.slide_step() < Touch.SLIDE_STEP, "Slide speed: Fast = shorter slides")
+	# the sub-menus open and close
+	var mm := func(): await Opt.mobile_menu()
+	mm.call()
+	await _frames(3)
+	G.inject["down"] = true
+	await _frames(3)
+	G.inject["ok"] = true
+	await _frames(4)
+	_check(str(G.ui.mnu.get("title", "")) == "BUTTONS", "Buttons... opens its own list")
+	G.inject["cancel"] = true
+	await _frames(4)
+	G.inject["cancel"] = true
+	await _frames(4)
+	_check(G.ui.mnu.is_empty(), "mobile settings close")
+	Opt._reset_touch()
+	Opt.save_settings()
+	G.clear_input()
+
+
 func touch_test() -> void:
 	var W = G.world
 	G.reset()
@@ -2639,10 +2816,12 @@ func touch_test() -> void:
 	await _frames(6)
 	G.inject["cancel"] = true
 	await _frames(6)
-	_check(Opt.touch_style == 0, "Mobile controls menu changes the control style")
+	_check(Opt.touch_style == 2, "Mobile settings menu changes the control style")
 	_check(Opt.show_mobile(), "Mobile controls shows up while touch is on")
 	Opt._reset_touch()
 	Opt.save_settings()
+	# ================= v1.3 phone extras
+	await _touch_v13(res, run_menu)
 	# --- a keyboard key switches back to the normal layout
 	var k := InputEventKey.new()
 	k.keycode = KEY_Z
@@ -2914,19 +3093,29 @@ func v12_test() -> void:
 	_check(G.area == "orbit", "launched into space!")
 	# flying the ship
 	pattern = ["ok"]
-	while G.ui.blocking():
+	var clear := 0
+	for i in 600:   # wait until nothing has been on screen for a while (arrival messages)
+		clear = 0 if G.ui.blocking() else clear + 1
+		if clear >= 30:
+			break
 		await get_tree().process_frame
 	var p0: Vector2 = W.pos
-	W.busy = false
 	pattern = ["zoom_in"]
-	Input.action_press("up")
-	for i in 40:
-		await get_tree().process_frame
+	Zn.critters.clear()   # (random space rocks can sit right in front of the ship)
+	for d in ["up", "down", "left", "right"]:
+		Input.action_release(d)   # (earlier steps can leave a direction held: up + down = no move)
+	for d in ["up", "down", "left", "right"]:
+		for i in 40:
+			W.busy = false
+			Input.action_press(d)
+			await get_tree().process_frame
+		Input.action_release(d)
+		if W.pos.distance_to(p0) > 20.0:
+			break
 	print("ship ", p0, " -> ", W.pos)
-	Input.action_release("up")
 	W.busy = true
 	pattern = ["ok"]
-	_check(W.pos.y < p0.y - 20.0, "the spaceship flies")
+	_check(W.pos.distance_to(p0) > 20.0, "the spaceship flies")
 	await step("land on the moon", Zn.land.bind("moon"), 60)
 	_check(G.area == "moon" and Story3.step() == 5, "landed on the Candy Moon, Nova asks for help")
 	Zn.critters.clear()

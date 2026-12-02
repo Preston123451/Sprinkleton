@@ -27,7 +27,18 @@ var _held := {}          # finger index -> Array of actions that finger is holdi
 var _pad_vec := Vector2.ZERO
 var _press_frame := {}   # action -> frame it was pressed (for quick taps)
 var _canvas: Node2D
-var _slide := {}         # slide & tap: finger index -> {start, o (stick centre), last, t, max}
+var _slide := {}         # slide & tap: finger index -> {start, o (stick centre), last, t, max, gp}
+# v1.3
+var _game := {}          # fingers on the game itself: index -> {gp (start, game px), glast, t, max, acc}
+var _gest := {"n": 0, "max": 0, "t": 0, "moved": false}   # 2/3-finger taps
+var _pad_home := Vector2.ZERO   # floating D-pad: where it sits when no thumb is on it
+var _float_finger := -1
+var _last_touch := 0     # msec of the last touch (fade when idle)
+var _fade := 1.0
+var _last_hp := -1
+var _pinch := 0.0        # big map: finger distance at the last zoom step
+var _win: JavaScriptObject = null
+var _backs := -1
 
 
 func _ready() -> void:
@@ -83,6 +94,8 @@ func _layout() -> void:
 			["ok", Vector2(rx + rw * 0.70, vs.y - a_r - 58.0), a_r, "A"],
 			["cancel", Vector2(rx + rw * 0.30, vs.y - a_r * 0.8 - 22.0), a_r * 0.8, "B"],
 		]
+		if Opt.touch_quick:
+			round_btns.append(["_run", Vector2(rx + rw * 0.32, vs.y - a_r * 2.5 - 58.0), a_r * 0.6, "RUN"])
 		var pw := minf(rw - 24.0, 64.0)
 		var px := rx + (rw - pw) / 2.0
 		pills = [
@@ -102,6 +115,8 @@ func _layout() -> void:
 			["ok", Vector2(vs.x - a_r - 16.0, top + h * 0.40), a_r, "A"],
 			["cancel", Vector2(vs.x - a_r * 2.0 - 46.0, top + h * 0.66), a_r * 0.8, "B"],
 		]
+		if Opt.touch_quick:
+			round_btns.append(["_run", Vector2(vs.x - a_r * 2.0 - 46.0, top + h * 0.22), a_r * 0.6, "RUN"])
 		var cx := vs.x / 2.0
 		var y := top + (h - 26.0 * 2 - 8.0) / 2.0
 		pills = [
@@ -123,6 +138,8 @@ func _layout() -> void:
 			var r: Rect2 = p[1]
 			p[1] = Rect2(game_rect.position + r.position * s, r.size * s)
 	_resize_and_mirror(vs)
+	_pad_home = pad_c
+	_float_finger = -1
 	_canvas.queue_redraw()
 
 
@@ -145,6 +162,16 @@ func _resize_and_mirror(vs: Vector2) -> void:
 		for pl in pills:
 			var r: Rect2 = pl[1]
 			pl[1] = Rect2(c + (r.position - c) * k, r.size * k)
+	# Settings: button height (not in the iPad strip, there's no room) and notch space
+	var hy: float = Opt.TOUCH_HEIGHTS[Opt.touch_height][1]
+	var ex: float = Opt.TOUCH_EDGES[Opt.touch_edge][1]
+	if tall:
+		hy = 0.0
+	pad_c += Vector2(ex, hy)
+	for b in round_btns:
+		b[1] = (b[1] as Vector2) + Vector2(-ex, hy)
+	for pl in pills:
+		pl[1] = Rect2((pl[1] as Rect2).position + Vector2(-ex, 0), (pl[1] as Rect2).size)
 	# keep everything on the screen
 	pad_c = pad_c.clamp(Vector2(pad_r + 4, pad_r + 4), vs - Vector2(pad_r + 4, pad_r + 4))
 	var shift := Vector2.ZERO
@@ -176,6 +203,7 @@ func refresh() -> void:
 	for f in _held.keys():
 		_release_finger(f)
 	_slide.clear()
+	_game.clear()
 	_layout()
 
 
@@ -183,10 +211,20 @@ func slide_mode() -> bool:
 	return Opt.touch_style == 1
 
 
+func floating() -> bool:
+	return Opt.touch_style == 2
+
+
+func slide_step() -> float:
+	return [58.0, SLIDE_STEP, 26.0][Opt.touch_sens]
+
+
 func _default_controls() -> void:
 	pad_c = Vector2(78, 282)
 	pad_r = 60.0
 	round_btns = [["ok", Vector2(592, 290), 28.0, "A"], ["cancel", Vector2(536, 324), 22.0, "B"]]
+	if Opt.touch_quick and active:
+		round_btns.append(["_run", Vector2(536, 254), 16.0, "RUN"])
 	pills = [
 		["menu", Rect2(584, 132, 52, 24), "MENU"],
 		["map", Rect2(584, 162, 52, 24), "MAP"],
@@ -222,24 +260,60 @@ func _input(event: InputEvent) -> void:
 		if t.pressed:
 			if not active:
 				_set_active(true)
+			_last_touch = Time.get_ticks_msec()
 			var pos := _screen_pos(t.position)
-			if slide_mode() and _button_at(pos).is_empty():
+			if _held.has(t.index) or _slide.has(t.index):
+				_finger_up(t.index)   # (a lost "finger up": start fresh)
+			var free := _button_at(pos).is_empty()
+			if free and floating() and _float_finger < 0 and _in_float_zone(pos) and not _ui_taps():
+				_float_finger = t.index
+				pad_c = pos.clamp(Vector2(pad_r, pad_r), get_tree().root.get_visible_rect().size - Vector2(pad_r, pad_r))
+				_finger_at(t.index, pos)
+			elif slide_mode() and free:
 				_slide_start(t.index, pos)
+				_slide[t.index]["gp"] = t.position
+				_gest_down()
 			else:
 				_finger_at(t.index, pos)
+				if _held.get(t.index, []) == ["_none"]:
+					_game[t.index] = {"gp": t.position, "glast": t.position, "t": Time.get_ticks_msec(), "max": 0.0, "acc": 0.0}
+					_gest_down()
+					_pinch = 0.0
 			tapped.emit()
-		elif _slide.has(t.index):
-			_slide_end(t.index)
 		else:
-			_release_finger(t.index)
+			_finger_up(t.index)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and active:
 		var d: InputEventScreenDrag = event
+		_last_touch = Time.get_ticks_msec()
 		if _slide.has(d.index):
 			_slide_move(d.index, _screen_pos(d.position))
+			if (_slide[d.index]["max"] as float) >= SLIDE_TAP:
+				_gest["moved"] = true
+		elif _game.has(d.index):
+			_game_move(d.index, d.position)
 		elif _held.has(d.index):
 			_finger_at(d.index, _screen_pos(d.position))
 		get_viewport().set_input_as_handled()
+
+
+func _finger_up(index: int) -> void:
+	if _slide.has(index):
+		_slide_end(index)
+		_gest_up()
+	elif _game.has(index):
+		var g: Dictionary = _game[index]
+		_game.erase(index)
+		_release_finger(index)
+		if g["max"] < SLIDE_TAP and Time.get_ticks_msec() - int(g["t"]) <= TAP_MS:
+			_tap(g["gp"], false)
+		_gest_up()
+	else:
+		_release_finger(index)
+		if index == _float_finger:
+			_float_finger = -1
+			pad_c = _pad_home
+			_canvas.queue_redraw()
 
 
 ## Touch events arrive in the (shrunk, moved) game's coordinates; the controls live in
@@ -307,12 +381,17 @@ func _set_held(index: int, want: Array) -> void:
 	var was: Array = _held.get(index, [])
 	_held[index] = want
 	for a in was:
-		if not want.has(a) and a != "_none":
+		if not want.has(a) and a != "_none" and a != "_run":
 			_release_action(a)
 	for a in want:
 		if not was.has(a) and a != "_none":
+			if a == "_run":
+				_toggle_run()
+				continue
 			Input.action_press(a)
 			_press_frame[a] = Engine.get_process_frames()
+			if not _is_dir(a):
+				buzz(12)
 	_canvas.queue_redraw()
 
 
@@ -320,7 +399,7 @@ func _release_finger(index: int) -> void:
 	var was: Array = _held.get(index, [])
 	_held.erase(index)
 	for a in was:
-		if a != "_none":
+		if a != "_none" and a != "_run":
 			_release_action(a)
 		if _is_dir(a):
 			_pad_vec = Vector2.ZERO
@@ -360,7 +439,7 @@ func _slide_move(index: int, pos: Vector2) -> void:
 	if want != was:
 		s["last"] = pos
 		_set_held(index, want)
-	elif not want.is_empty() and (pos - (s["last"] as Vector2)).dot(v.normalized()) > SLIDE_STEP:
+	elif not want.is_empty() and (pos - (s["last"] as Vector2)).dot(v.normalized()) > slide_step():
 		# kept sliding the same way: one more step (scrolls through menus)
 		s["last"] = pos
 		for a in want:
@@ -373,10 +452,14 @@ func _slide_end(index: int) -> void:
 	_slide.erase(index)
 	_release_finger(index)
 	if s["max"] < SLIDE_TAP and Time.get_ticks_msec() - int(s["t"]) <= TAP_MS:
-		Input.action_press("ok")   # a tap = the A button
-		_press_frame["ok"] = Engine.get_process_frames()
-		_release_action("ok")
+		_tap(s.get("gp", Vector2(320, 180)), true)   # a tap = the A button (or the menu row you tapped)
 	_canvas.queue_redraw()
+
+
+func _press_ok() -> void:
+	Input.action_press("ok")
+	_press_frame["ok"] = Engine.get_process_frames()
+	_release_action("ok")
 
 
 func _is_dir(a: String) -> bool:
@@ -473,23 +556,26 @@ func _draw_controls() -> void:
 		fill = Color(1, 1, 1, 0.06)
 		edge = Color(1, 1, 1, 0.35)
 	# Settings: see-through buttons
-	var k := Opt.touch_opacity / 100.0
+	var k := Opt.touch_opacity / 100.0 * _fade
 	edge.a *= k
 	fill.a *= k
 	lit.a *= k
 	txt.a *= k
 	if slide_mode():
 		_draw_slide(ci, edge, fill, txt)
+	elif floating() and _float_finger < 0 and not _ui_taps():
+		# the floating D-pad waits (faint) at home until a thumb lands
+		_draw_pad(ci, Color(edge, edge.a * 0.45), Color(fill, fill.a * 0.45), lit)
 	else:
 		_draw_pad(ci, edge, fill, lit)
-	# A / B
+	# A / B (and RUN)
 	for b in round_btns:
 		if slide_mode() and b[0] == "ok":
 			continue
-		var on := _pressed(b[0])
+		var on: bool = _pressed(b[0]) or (b[0] == "_run" and Opt.auto_run)
 		ci.draw_circle(b[1], b[2], lit if on else fill)
 		ci.draw_arc(b[1], b[2], 0, TAU, 40, edge, 2.0)
-		Art.draw_text_centered(ci, b[1].x, b[1].y - 7, b[3], txt, 2)
+		Art.draw_text_centered(ci, b[1].x, b[1].y - (7 if b[3].length() == 1 else 4), b[3], txt, 2 if b[3].length() == 1 else 1)
 	# small pills
 	for p in pills:
 		var r: Rect2 = p[1]
@@ -530,3 +616,160 @@ func _draw_pad(ci: Node2D, edge: Color, fill: Color, lit: Color) -> void:
 		var base := tip - dir * 13
 		ci.draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), lit if _pressed(d[0]) else edge)
 	ci.draw_circle(pad_c + _pad_vec, 16, Color(1, 1, 1, 0.3 * edge.a / 0.45))
+
+
+# ================================================================== v1.3 phone extras
+## Floating D-pad: thumbs on this side of the screen grab the D-pad.
+func _in_float_zone(pos: Vector2) -> bool:
+	var vs := get_tree().root.get_visible_rect().size
+	return pos.x < vs.x * 0.45 if not Opt.touch_lefty else pos.x > vs.x * 0.55
+
+
+## True while a menu / talking / the map is up and tapping it should work.
+func _ui_taps() -> bool:
+	return Opt.touch_tapmenus and G.ui != null and (not G.ui.mnu.is_empty() or not G.ui.dlg.is_empty() or G.ui.map_mode)
+
+
+## A finger on the game itself moved: drag the big map, pinch to zoom, drag menus to scroll.
+func _game_move(index: int, gpos: Vector2) -> void:
+	var g: Dictionary = _game[index]
+	var glast: Vector2 = g["glast"]
+	g["glast"] = gpos
+	var k := get_tree().root.global_canvas_transform.get_scale().x
+	g["max"] = maxf(g["max"], gpos.distance_to(g["gp"]) * k)
+	if g["max"] < SLIDE_TAP:
+		return
+	_gest["moved"] = true
+	var ui = G.ui
+	if ui == null:
+		return
+	if ui.map_mode and Opt.touch_gestures:
+		if _game.size() >= 2:
+			var pts := []
+			for f in _game:
+				pts.append(_game[f]["glast"])
+			var dist: float = (pts[0] as Vector2).distance_to(pts[1])
+			if _pinch <= 0.0:
+				_pinch = dist
+			elif dist > _pinch * 1.3:
+				G.inject["zoom_in"] = true
+				_pinch = dist
+			elif dist < _pinch / 1.3:
+				G.inject["zoom_out"] = true
+				_pinch = dist
+		else:
+			ui.map_center -= (gpos - glast) / ui.map_zoom
+		return
+	if Opt.touch_tapmenus and (not ui.mnu.is_empty() or ui.dlg.get("mode", "") == "ask"):
+		g["acc"] = float(g["acc"]) + (gpos.y - glast.y)
+		if absf(g["acc"]) >= 22.0:
+			var down: bool = g["acc"] > 0
+			G.inject["down" if down else "up"] = true
+			g["acc"] = float(g["acc"]) - (22.0 if down else -22.0)
+
+
+## A quick tap on the game (gp = game pixels).  slide: true in Slide & tap, where a tap is A.
+func _tap(gp: Vector2, slide: bool) -> void:
+	if Opt.touch_gestures and int(_gest["max"]) >= 2:
+		return   # part of a two/three finger tap
+	var ui = G.ui
+	if Opt.touch_tapmenus and ui != null:
+		if ui.map_mode:
+			G.inject["ok"] = true   # (zooms in)
+			return
+		if not ui.name_mode.is_empty():
+			return
+		var row: int = ui._row_at(gp)
+		if row >= 0:
+			if not ui.mnu.is_empty():
+				ui.mnu["sel"] = row
+			else:
+				ui.dlg["sel"] = row
+			G.inject["ok"] = true
+			buzz(10)
+			return
+		var asking: bool = ui.dlg.get("mode", "") == "ask" and float(ui.dlg.get("shown", 0)) >= str(ui.dlg.get("text", "")).length()
+		if not ui.mnu.is_empty() or asking:
+			if slide:
+				_press_ok()
+			return
+		if not ui.dlg.is_empty() or not ui.banner.is_empty():
+			G.inject["ok"] = true
+			return
+		if G.battle != null and G.battle.visible and G.battle.tap_at(gp):
+			buzz(10)
+			return
+		if G.mode == "world" and G.world != null and not G.world.busy and ui.minimap_rect().has_point(gp):
+			G.inject["map"] = true
+			buzz(10)
+			return
+	if slide:
+		_press_ok()
+
+
+func _gest_down() -> void:
+	var now := Time.get_ticks_msec()
+	if int(_gest["n"]) <= 0:
+		_gest = {"n": 0, "max": 0, "t": now, "moved": false}
+	elif now - int(_gest["t"]) > 400:
+		_gest["moved"] = true   # too slow to be a two-finger tap
+	_gest["n"] = int(_gest["n"]) + 1
+	_gest["max"] = maxi(int(_gest["max"]), int(_gest["n"]))
+
+
+func _gest_up() -> void:
+	_gest["n"] = maxi(0, int(_gest["n"]) - 1)
+	if int(_gest["n"]) > 0 or not Opt.touch_gestures or int(_gest["max"]) < 2:
+		return
+	if not _gest["moved"] and Time.get_ticks_msec() - int(_gest["t"]) < 700:
+		G.inject["cancel" if int(_gest["max"]) == 2 else "menu"] = true
+		buzz(20)
+
+
+func _toggle_run() -> void:
+	Opt.auto_run = not Opt.auto_run
+	Opt.save_settings()
+	buzz(15)
+	if G.ui:
+		G.ui.toast("Running: ON (hold B to walk)" if Opt.auto_run else "Running: OFF (hold B to run)", Color("8ef04a"))
+
+
+## A tiny buzz (Android; iPhones with iOS 18 use the switch-click trick in the page).
+func buzz(ms: int) -> void:
+	if not Opt.touch_vibrate or not active:
+		return
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.sprBuzz&&sprBuzz(%d)" % ms)
+	elif OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+
+func _process(delta: float) -> void:
+	if not active:
+		return
+	# fade when idle
+	var idle := Opt.touch_fade and _held.is_empty() and _slide.is_empty() and Time.get_ticks_msec() - _last_touch > 3500
+	var want := 0.25 if idle else 1.0
+	if _fade != want:
+		_fade = move_toward(_fade, want, delta * (1.5 if idle else 6.0))
+		_canvas.queue_redraw()
+	# the phone's Back button (browser): B
+	if OS.has_feature("web") and Engine.get_process_frames() % 6 == 0:
+		if _win == null:
+			_win = JavaScriptBridge.get_interface("window")
+		if _win != null:
+			var n := int(_win.__sprBack)
+			if n != _backs:
+				if _backs >= 0:
+					G.inject["cancel"] = true
+				_backs = n
+	# first time on a phone: point at the new tricks
+	if not Opt.tips_seen and G.mode == "world" and G.ui != null and not G.test_mode and G.world != null and not G.world.busy:
+		Opt.tips_seen = true
+		Opt.save_settings()
+		G.ui.toast("Phone tip: tap menus to pick, 2-finger tap = back.", Color("8ef04a"))
+		G.ui.toast("More in Menu > Settings > Mobile settings!", Color("8ef04a"))
+	# buzz when you get hurt
+	if G.hp < _last_hp and (G.mode == "battle" or G.mode == "world"):
+		buzz(45)
+	_last_hp = G.hp

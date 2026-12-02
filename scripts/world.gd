@@ -1499,15 +1499,20 @@ func _draw() -> void:
 		_draw_buildings(c)
 	# entities sorted by y
 	var ents := []
+	# (only things near the screen: much less work on phones with the big map)
+	var vr := Rect2(c - Vector2(64, 64), Vector2(640, 360) / ZOOM + Vector2(128, 144))
 	for n in npcs:
-		ents.append(["npc", n["pos"].y, n])
+		if vr.has_point(n["pos"]):
+			ents.append(["npc", n["pos"].y, n])
 	if G.area == "out":
 		for r in rumblers:
-			ents.append(["rum", r["pos"].y, r])
+			if vr.has_point(r["pos"]):
+				ents.append(["rum", r["pos"].y, r])
 		if G.car["owned"] and G.car["area"] == "out" and not driving:
 			ents.append(["car", G.car["y"], null])
 		for p in S.pickups_visible():
-			ents.append(["pick", p.y * TS + 12.0, p])
+			if vr.has_point(Vector2(p.x * TS, p.y * TS)):
+				ents.append(["pick", p.y * TS + 12.0, p])
 		ents.append_array(Zn.out_ents())
 		var gm := E.biz_level("gumball")
 		for gi in mini(gm, GUMBALL_SPOTS.size()):

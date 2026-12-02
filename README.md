@@ -9,17 +9,17 @@ out who's behind it.
 ## Download & play
 Grab the latest version from the **[Releases page](https://github.com/Preston123451/Sprinkleton/releases/latest)**,
 no install needed:
-- **Mac:** download `Sprinkleton-v1.2.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
+- **Mac:** download `Sprinkleton-v1.3.0-Mac.zip`, unzip it, then **right-click Sprinkleton > Open** the
   first time (the game isn't signed by Apple, so a normal double-click is blocked once). Mac doesn't
   auto-update yet: grab the new zip from this page when there's an update.
-- **Windows:** download `Sprinkleton-v1.2.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
+- **Windows:** download `Sprinkleton-v1.3.0-Windows.zip`, unzip it, double-click `Sprinkleton.exe`.
   (If Windows SmartScreen pops up, click *More info* then *Run anyway*. The game just isn't code-signed.)
 - **Linux:** download **`install.sh`** from the release and run `sh install.sh`. It adds Sprinkleton
   to your app menu (no sudo). Or use one command:
 
       curl -fsSL https://raw.githubusercontent.com/Preston123451/Sprinkleton/main/install.sh | sh
 
-  Or download `Sprinkleton-v1.2.0-Linux.tar.gz`, extract it and run `./install.sh`
+  Or download `Sprinkleton-v1.3.0-Linux.tar.gz`, extract it and run `./install.sh`
   (or just run `Sprinkleton.x86_64` without installing). Uninstall: `./install.sh --uninstall`.
 
 ### Updates
@@ -42,9 +42,13 @@ Install [Godot 4.7](https://godotengine.org), then open this folder in Godot and
 - **iPhone / iPad / Android:** open that link, turn the phone sideways, and play with the
   on-screen D-pad and A / B buttons. For a full-screen app icon that also works offline, tap
   Share → **Add to Home Screen** (Safari). Names are typed in a pop-up box.
-  Prefer phone-style controls? **Settings > Mobile controls > Control style: Slide & tap**: slide a finger
-  anywhere to walk (or scroll menus) and tap the screen for A. Mobile controls also has button see-through,
-  button size, left-handed, a bigger-game option, and a sound test.
+  **Tap menus to pick things**, tap to skip talking, drag to scroll, tap the minimap for the big map
+  (drag it around, pinch to zoom). Two-finger tap = B, three-finger tap = MENU, and the phone's Back
+  button / swipe-back is B too, so you don't leave the game by accident.
+  **Settings > Mobile settings** has three control styles (D-pad, **Slide & tap**, **Floating D-pad**),
+  and lots more: button see-through, size, height, left-handed, notch space, a RUN button, fade when idle,
+  vibration, slide speed, screen detail (Fast / Balanced / Sharpest), keep the screen on, battery saver,
+  phone tips and a sound test. The pause menu's "Mobile Settings" goes straight there.
 - **No sound on iPhone?** Turn the volume up. The game now plays even in Silent mode (iOS 17 or newer).
 - **Chromebook (or any computer, offline):** download [`Sprinkleton.html`](https://preston123451.github.io/Sprinkleton/Sprinkleton.html) (one file), then open it
   from the Files app. Nothing to install.
@@ -122,6 +126,17 @@ Speedway racers.
 | Steer | Left / Right |
 | Use item | Z |
 | Sugar Boost | X |
+
+## v1.3: the phone update
+Phones and tablets only (the PC version plays the same as before):
+- **Tap menus:** tap a row to pick it, tap anywhere to skip talking, drag to scroll, tap battle buttons.
+- **Gestures:** two-finger tap = B, three-finger tap = MENU. Big map: drag to look around, pinch to zoom; tap the minimap to open it.
+- **Floating D-pad** control style: the D-pad pops up wherever your left thumb lands.
+- **New Mobile settings** (sorted into Buttons / Touch & feel / Screen & battery): button height, notch space,
+  RUN button, fade when idle, slide speed, vibration, Back button = B, screen detail, keep screen on, phone tips.
+- **Faster on phones:** "Balanced" screen detail draws up to 2x the pixels instead of 3x on iPhones (same look,
+  much less work), and the game skips drawing people and pickups that are off screen.
+- Vibrates a little when you press buttons or get hit (Android, and iPhones on iOS 18).
 
 ## v1.2: THE BIGGEST UPDATE YET
 - **A bigger map** (360 x 340, up from 260 x 280). New land in the east and the south:

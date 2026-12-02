@@ -109,7 +109,11 @@ func go_title() -> void:
 			await ui.say("", "Survive a few nights, collect 4 clues, and find out who's behind the Rumble. Your choices matter: be kind, or be... bonky.")
 			await ui.say("", "MULTIPLAYER: one friend hosts a world, everyone else joins with the host's address. Story, time and the Team Sticker Book are shared. Money, items, karts and homes are your own (but you can share a home!).")
 			await ui.say("", "AFTER THE RUMBLE: the map keeps going! Dive into the Sugar Deep (Sugar Coast), explore the Jungle Temple (Gummy Jungle), and fly to SPACE from Starfall Heights.")
-			await ui.say("", "Controls: Arrows/WASD move. Z = OK/talk. X = back/run. C = menu. F = hop in/out of your kart. Mouse works in menus too. F11 = fullscreen, F12 = screenshot.")
+			if Touch.active:
+				await ui.say("", "On a phone: the D-pad moves, A = OK/talk, B = back/run. Tap menu rows to pick them, tap to skip talking. Two-finger tap = back, three-finger tap = menu.")
+				await Opt.phone_tips()
+			else:
+				await ui.say("", "Controls: Arrows/WASD move. Z = OK/talk. X = back/run. C = menu. F = hop in/out of your kart. Mouse works in menus too. F11 = fullscreen, F12 = screenshot.")
 		elif pick == "Settings":
 			await Opt.settings_menu()
 		elif pick == "Quit":

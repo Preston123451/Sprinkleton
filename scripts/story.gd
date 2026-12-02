@@ -1226,6 +1226,8 @@ func pause_menu() -> void:
 	while true:
 		var keys := ["journal", "items", "status", "life", "money", "stickers", "map", "wardrobe", "team", "clues", "kart", "save", "controls", "settings", "quit"]
 		var names := ["Journal", "Items", "Status", "My Life", "Money", "Sticker Book" if not Net.active else "Team Sticker Book", "Map", "Wardrobe", "Team & Friends", "Clues", "Kart", "Save Game", "Controls", "Settings", "Quit to Title"]
+		if Touch.active:
+			names[keys.find("controls")] = "Mobile Settings"
 		if D.can_decorate():
 			keys.insert(0, "decorate")
 			names.insert(0, "Decorate Home")
@@ -1312,6 +1314,9 @@ func pause_menu() -> void:
 			"save":
 				save_now()
 				await narrate("Game saved!")
+			"controls" when Touch.active:
+				await Opt.mobile_menu()
+				Opt.save_settings()
 			"controls":
 				await narrate("Move: Arrows / WASD    Talk / OK: Z or Enter    Back / Run: X or Shift\nMenu: C or Esc    Kart in/out: F    Map: M")
 				await narrate("In battle: Left/Right picks an action. On enemy turns, move your gumdrop to dodge candy! Hold X to move slowly.")

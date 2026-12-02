@@ -569,12 +569,20 @@ const SHORT := {"hall": "Hall", "library": "Books", "boutique": "Weapons", "poli
 	"ranger": "Gumdrop Woods", "clinic": "Dentist", "news": "Newspaper", "petshop": "Pets", "marina": "Marina", "houseboat": "Houseboat"}
 
 
-func _draw_minimap() -> void:
+## Where the minimap is on screen (empty when it's hidden).  Phones tap it to open the map.
+func minimap_rect() -> Rect2:
 	var w = G.world
 	if w == null or w.minimap_tex == null or G.area != "out" or Opt.minimap == 0:
-		return
+		return Rect2()
 	var top := 46.0 if G.car["owned"] else 6.0
-	var box := Rect2(518, top, 116, 76) if Opt.minimap == 1 else Rect2(462, top, 172, 112)
+	return Rect2(518, top, 116, 76) if Opt.minimap == 1 else Rect2(462, top, 172, 112)
+
+
+func _draw_minimap() -> void:
+	var w = G.world
+	var box := minimap_rect()
+	if box.size == Vector2.ZERO:
+		return
 	var tiles: Vector2 = MINI_TILES[mini_zoom]
 	var ptile: Vector2 = w.pos / 16.0
 	var src := Rect2(ptile - tiles / 2.0, tiles)
@@ -616,7 +624,7 @@ func _draw_minimap() -> void:
 	var pp := box.position + (ptile - src.position) * k
 	draw_circle(pp, 3.5, Color("1d1424"))
 	draw_circle(pp, 2.5, Color("ffffff") if int(t * 3) % 2 == 0 else Color("ffe066"))
-	Art.draw_text(self, box.position + Vector2(3, box.size.y - 9), "M: map  +/-", Color(1, 1, 1, 0.7), 1, true)
+	Art.draw_text(self, box.position + Vector2(3, box.size.y - 9), "Tap = map  +/-" if Touch.active and Opt.touch_tapmenus else "M: map  +/-", Color(1, 1, 1, 0.7), 1, true)
 
 
 ## Where an online friend is, in map tiles (or (-1,-1) if unknown).

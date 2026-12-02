@@ -20,13 +20,30 @@ var keys := {}           # action -> physical keycode (int) overrides
 var capturing := false
 
 # v1.2 mobile / touch settings (used by the Touch autoload)
-const TOUCH_STYLES := ["D-pad & buttons", "Slide & tap"]
+const TOUCH_STYLES := ["D-pad & buttons", "Slide & tap", "Floating D-pad"]
 const TOUCH_SIZES := [["Small", 0.8], ["Normal", 1.0], ["Big", 1.25], ["Huge", 1.5]]
 var touch_style := 0      # 0 = D-pad + A/B (default), 1 = slide anywhere to move, tap to OK
 var touch_opacity := 100  # 20..100 %
 var touch_size := 1       # index into TOUCH_SIZES
 var touch_lefty := false  # mirror the controls (D-pad on the right)
 var touch_bigger := false # wide phones: bigger game with the buttons on top of it
+# v1.3 more mobile settings
+const TOUCH_HEIGHTS := [["Lower", 18.0], ["Normal", 0.0], ["Higher", -44.0]]
+const TOUCH_EDGES := [["None", 0.0], ["Small", 16.0], ["Big", 34.0]]
+const TOUCH_SENS := ["Slow", "Normal", "Fast"]
+const GFX := [["Fast", 1.0], ["Balanced", 2.0], ["Sharpest", 9.0]]   # phone screen detail (pixel ratio cap)
+var touch_height := 1     # move the D-pad / A / B up or down (index into TOUCH_HEIGHTS)
+var touch_edge := 0       # keep buttons away from the screen edge (notches, rounded corners)
+var touch_sens := 1       # slide & tap: how far you slide for a step
+var touch_tapmenus := true # tap menu rows / tap to skip text / tap the minimap
+var touch_gestures := true # 2-finger tap = B, 3-finger tap = MENU, pinch the map
+var touch_vibrate := true # little buzz on button presses (Android; iPhone 18+ in Safari)
+var touch_fade := false   # fade the buttons when you haven't touched them in a while
+var touch_quick := false  # extra RUN button (turns auto-run on/off)
+var mobile_gfx := 1       # Fast / Balanced / Sharpest (browser on a phone)
+var keep_awake := true    # stop the phone screen from going dark while playing
+var touch_back := true    # phone Back button / swipe-back = B instead of leaving the game (browser)
+var tips_seen := false    # the one-time "phone tips" toast
 
 # v1.2 "More settings"
 const MINIMAPS := ["Off", "Normal", "Big"]
@@ -74,6 +91,18 @@ func load_settings() -> void:
 		touch_size = clampi(int(tc.get("size", 1)), 0, TOUCH_SIZES.size() - 1)
 		touch_lefty = bool(tc.get("lefty", false))
 		touch_bigger = bool(tc.get("bigger", false))
+		touch_height = clampi(int(tc.get("height", 1)), 0, TOUCH_HEIGHTS.size() - 1)
+		touch_edge = clampi(int(tc.get("edge", 0)), 0, TOUCH_EDGES.size() - 1)
+		touch_sens = clampi(int(tc.get("sens", 1)), 0, TOUCH_SENS.size() - 1)
+		touch_tapmenus = bool(tc.get("tapmenus", true))
+		touch_gestures = bool(tc.get("gestures", true))
+		touch_vibrate = bool(tc.get("vibrate", true))
+		touch_fade = bool(tc.get("fade", false))
+		touch_quick = bool(tc.get("quick", false))
+		mobile_gfx = clampi(int(tc.get("gfx", 1)), 0, GFX.size() - 1)
+		keep_awake = bool(tc.get("awake", true))
+		touch_back = bool(tc.get("back", true))
+		tips_seen = bool(tc.get("tips", false))
 	var mo = d.get("more", {})
 	if typeof(mo) == TYPE_DICTIONARY:
 		auto_run = bool(mo.get("auto_run", false))
@@ -92,7 +121,9 @@ func load_settings() -> void:
 
 func save_settings() -> void:
 	var d := {"music": music_vol, "sfx": sfx_vol, "fullscreen": fullscreen, "text_speed": text_speed, "keys": keys,
-		"touch": {"style": touch_style, "opacity": touch_opacity, "size": touch_size, "lefty": touch_lefty, "bigger": touch_bigger},
+		"touch": {"style": touch_style, "opacity": touch_opacity, "size": touch_size, "lefty": touch_lefty, "bigger": touch_bigger,
+			"height": touch_height, "edge": touch_edge, "sens": touch_sens, "tapmenus": touch_tapmenus, "gestures": touch_gestures,
+			"vibrate": touch_vibrate, "fade": touch_fade, "quick": touch_quick, "gfx": mobile_gfx, "awake": keep_awake, "back": touch_back, "tips": tips_seen},
 		"more": {"auto_run": auto_run, "minimap": minimap, "clock24": clock24, "battery": battery, "win_size": win_size, "sharp": sharp,
 			"save_on_leave": save_on_leave, "show_fps": show_fps}}
 	var f := FileAccess.open(_path(), FileAccess.WRITE)
@@ -120,6 +151,15 @@ func apply() -> void:
 	get_tree().root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_INTEGER if sharp else Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	for a in keys:
 		_bind(a, int(keys[a]))
+	apply_web_phone()
+
+
+## Browser-only phone stuff: screen detail (pixel ratio cap) and keeping the screen awake.
+func apply_web_phone() -> void:
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("window.sprGfx&&sprGfx(%s);window.sprAwake&&sprAwake(%s);window.sprBackTrap&&sprBackTrap(%s);" % [str(GFX[mobile_gfx][1]),
+		"true" if keep_awake else "false", "true" if touch_back else "false"])
 
 
 func touch_scale() -> float:
@@ -132,6 +172,18 @@ func _reset_touch() -> void:
 	touch_size = 1
 	touch_lefty = false
 	touch_bigger = false
+	touch_height = 1
+	touch_edge = 0
+	touch_sens = 1
+	touch_tapmenus = true
+	touch_gestures = true
+	touch_vibrate = true
+	touch_fade = false
+	touch_quick = false
+	mobile_gfx = 1
+	keep_awake = true
+	touch_back = true
+	apply_web_phone()
 	Touch.refresh()
 
 
@@ -213,9 +265,9 @@ func settings_menu() -> void:
 			"Put every setting back to normal.", "For the game's owner. Needs a secret code.", ""]
 		var mobile := show_mobile()
 		if mobile:
-			opts.insert(4, "Mobile controls")
+			opts.insert(4, "Mobile settings")
 			right.insert(4, TOUCH_STYLES[touch_style])
-			descs.insert(4, "Slide & tap or D-pad, button see-through, size, left-handed...")
+			descs.insert(4, "Control style, buttons, tap menus, gestures, vibration, screen detail, battery...")
 			opts[5] = "Keyboard keys"
 		var i = await G.ui.menu("SETTINGS", opts, right, descs)
 		if mobile:
@@ -342,42 +394,146 @@ func show_mobile() -> bool:
 func mobile_menu() -> void:
 	var sel := 0
 	while true:
-		var opts := ["Control style", "Button see-through", "Button size", "Left-handed", "Game size", "Test sound", "Reset mobile settings", "Back"]
-		var right := [TOUCH_STYLES[touch_style], "%d%%" % touch_opacity, TOUCH_SIZES[touch_size][0], "ON" if touch_lefty else "OFF",
-			"Bigger" if touch_bigger else "Fit", "", "", ""]
+		var opts := ["Control style", "Buttons...", "Touch & feel...", "Screen & battery...", "Phone tips", "Test sound", "Reset mobile settings", "Back"]
+		var right := [TOUCH_STYLES[touch_style], "", "", "", "", "", "", ""]
 		var descs := [
-			"D-pad & buttons: the normal controls.  Slide & tap: slide a finger anywhere to walk, tap the screen for A.",
-			"How solid the buttons look (lower = more see-through).",
-			"Make the buttons smaller or bigger.",
-			"Swap sides: move with your right thumb, buttons on the left.",
-			"Fit: the game sits between the buttons.  Bigger: the game fills the screen and the buttons go on top.",
+			"D-pad: the normal controls.  Slide & tap: slide anywhere to walk, tap for A.  Floating D-pad: the D-pad pops up where your thumb lands.",
+			"See-through, size, left-handed, height, notch space, RUN button, fading.",
+			"Tap menus, finger gestures, slide speed and vibration.",
+			"Game size, screen detail, keep the screen on, battery saver, minimap.",
+			"Quick tips for playing on a phone or tablet.",
 			"Plays a jingle. Hear nothing? Turn the volume up, and on iPhone turn off Silent mode.",
-			"Put the mobile controls back to normal.", ""]
-		var i = await G.ui.menu("MOBILE CONTROLS", opts, right, descs, true, sel)
+			"Put all the mobile settings back to normal.", ""]
+		var i = await G.ui.menu("MOBILE SETTINGS", opts, right, descs, true, sel)
 		if i < 0 or i >= 7:
 			return
 		sel = i
 		match i:
 			0:
 				touch_style = (touch_style + 1) % TOUCH_STYLES.size()
-				G.ui.toast("Slide a finger to walk, tap for A!" if touch_style == 1 else "D-pad & buttons", Color("8ef04a"))
+				G.ui.toast(["D-pad & buttons", "Slide a finger to walk, tap for A!", "Put your thumb down anywhere on the left!"][touch_style], Color("8ef04a"))
 			1:
-				touch_opacity = 100 if touch_opacity <= 20 else touch_opacity - 20
+				await _mobile_buttons()
 			2:
-				touch_size = (touch_size + 1) % TOUCH_SIZES.size()
+				await _mobile_feel()
 			3:
-				touch_lefty = not touch_lefty
+				await _mobile_screen()
 			4:
-				touch_bigger = not touch_bigger
+				await phone_tips()
 			5:
 				Sfx.play("level")
 			6:
 				_reset_touch()
-				G.ui.toast("Mobile controls reset!", Color("8ef04a"))
+				G.ui.toast("Mobile settings reset!", Color("8ef04a"))
 		Touch.refresh()
-		if i != 5:
+		if i == 0 or i == 6:
 			Sfx.play("select")
 		save_settings()
+
+
+func _onoff(b: bool) -> String:
+	return "ON" if b else "OFF"
+
+
+## A settings sub-list: rows = [[name, value text, help text, Callable that changes it], ...]
+func _sub_menu(title: String, rows_fn: Callable) -> void:
+	var sel := 0
+	while true:
+		var rows: Array = rows_fn.call()
+		var opts := []
+		var right := []
+		var descs := []
+		for r in rows:
+			opts.append(r[0])
+			right.append(r[1])
+			descs.append(r[2])
+		opts.append("Back")
+		right.append("")
+		descs.append("")
+		var i = await G.ui.menu(title, opts, right, descs, true, sel)
+		if i < 0 or i >= rows.size():
+			return
+		sel = i
+		(rows[i][3] as Callable).call()
+		Sfx.play("select")
+		apply_web_phone()
+		Touch.refresh()
+		save_settings()
+
+
+func _mobile_buttons() -> void:
+	await _sub_menu("BUTTONS", func() -> Array: return [
+		["See-through", "%d%%" % touch_opacity, "How solid the buttons look (lower = more see-through).",
+			func(): touch_opacity = 100 if touch_opacity <= 20 else touch_opacity - 20],
+		["Size", TOUCH_SIZES[touch_size][0], "Make the buttons smaller or bigger.",
+			func(): touch_size = (touch_size + 1) % TOUCH_SIZES.size()],
+		["Left-handed", _onoff(touch_lefty), "Swap sides: move with your right thumb, buttons on the left.",
+			func(): touch_lefty = not touch_lefty],
+		["Height", TOUCH_HEIGHTS[touch_height][0], "Move the D-pad and A / B buttons up or down, to wherever your thumbs rest.",
+			func(): touch_height = (touch_height + 1) % TOUCH_HEIGHTS.size()],
+		["Notch space", TOUCH_EDGES[touch_edge][0], "Keep the buttons away from the edges of the screen (notches, rounded corners, phone cases).",
+			func(): touch_edge = (touch_edge + 1) % TOUCH_EDGES.size()],
+		["RUN button", _onoff(touch_quick), "Adds a RUN button: tap it to switch running on or off, so you don't have to hold B.",
+			func(): touch_quick = not touch_quick],
+		["Fade when idle", _onoff(touch_fade), "The buttons fade away when you're not touching them, and come back when you do.",
+			func(): touch_fade = not touch_fade],
+	])
+
+
+func _toggle_vibrate() -> void:
+	touch_vibrate = not touch_vibrate
+	Touch.buzz(30)
+
+
+func _toggle_battery() -> void:
+	battery = not battery
+	apply()
+
+
+func _mobile_feel() -> void:
+	await _sub_menu("TOUCH & FEEL", func() -> Array: return [
+		["Tap menus", _onoff(touch_tapmenus), "Tap a menu row to pick it, tap to skip talking, drag to scroll, tap the minimap to open the map.",
+			func(): touch_tapmenus = not touch_tapmenus],
+		["Gestures", _onoff(touch_gestures), "Two-finger tap = B (back).  Three-finger tap = MENU.  On the big map: drag to look around, pinch to zoom.",
+			func(): touch_gestures = not touch_gestures],
+		["Slide speed", TOUCH_SENS[touch_sens], "Slide & tap: how far you slide to move one step in a menu.",
+			func(): touch_sens = (touch_sens + 1) % TOUCH_SENS.size()],
+		["Back button = B", _onoff(touch_back), "The phone's Back button (or swiping back) works like B, so you don't leave the game by accident.",
+			func(): touch_back = not touch_back],
+		["Vibration", _onoff(touch_vibrate), "A tiny buzz when you press a button or get hit (Android phones, and iPhones with iOS 18).",
+			_toggle_vibrate],
+	])
+
+
+func _mobile_screen() -> void:
+	await _sub_menu("SCREEN & BATTERY", func() -> Array: return [
+		["Game size", "Bigger" if touch_bigger else "Fit", "Fit: the game sits between the buttons.  Bigger: the game fills the screen and the buttons go on top.",
+			func(): touch_bigger = not touch_bigger],
+		["Screen detail", GFX[mobile_gfx][0], "Fast: smoothest, coolest phone.  Balanced: looks the same on most phones.  Sharpest: every pixel (can be slow on old phones).",
+			func(): mobile_gfx = (mobile_gfx + 1) % GFX.size()],
+		["Keep screen on", _onoff(keep_awake), "Stops your phone's screen going dark while you play.",
+			func(): keep_awake = not keep_awake],
+		["Battery saver", _onoff(battery), "Runs at 30 frames per second. Phones stay cooler and the battery lasts longer.",
+			_toggle_battery],
+		["Minimap", MINIMAPS[minimap], "Show the little map in the corner. Big = easier to read on a phone.",
+			func(): minimap = (minimap + 1) % MINIMAPS.size()],
+		["Save when I leave", _onoff(save_on_leave), "Saves your game when you switch apps or lock your phone, so you never lose progress.",
+			func(): save_on_leave = not save_on_leave],
+	])
+
+
+func phone_tips() -> void:
+	var tips := [
+		"Add Sprinkleton to your Home Screen (Share, then Add to Home Screen) to play full screen, like a real app.",
+		"Tap a menu row to pick it.  Tap anywhere to skip talking.  Drag up and down to scroll long lists.",
+		"Two-finger tap = B (back).  Three-finger tap = opens the MENU.",
+		"Tap the minimap to open the big map.  On the big map, drag to look around and pinch to zoom.",
+		"Thumbs tired?  Try Floating D-pad or Slide & tap in Control style, or turn on the RUN button.",
+		"Phone getting warm?  Set Screen detail to Fast and turn Battery saver on.",
+		"Your game saves itself when you switch apps, so you never lose progress.",
+	]
+	for i in tips.size():
+		await G.ui.say("TIP %d / %d" % [i + 1, tips.size()], tips[i])
 
 
 func _reset_keys() -> void:
